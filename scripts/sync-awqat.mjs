@@ -160,6 +160,8 @@ async function syncMosque(id, path) {
   const adjust = PRAYERS.map((p) => {
     const m = html.match(new RegExp(`var\\s+JS_ATHAN_MINUTES_OF_${p}\\s*=\\s*(-?\\d+)`));
     if (!m) throw new Error(`${id}: no Adhan adjustment for ${p}`);
+    // A few minutes at most: a typing slip holds back this mosque, not the others
+    if (Math.abs(Number(m[1])) > 30) throw new Error(`${id}: ${p} adjusted by ${m[1]} minutes`);
     return Number(m[1]);
   });
   const city = html.match(/var\s+JS_CITY_CODE\s*=\s*"([^"]+)"/)?.[1] ?? '';

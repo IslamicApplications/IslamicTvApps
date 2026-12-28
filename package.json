@@ -10,6 +10,7 @@
     "hadith:data": "node scripts/build-hadith-data.mjs",
     "awqat:data": "node scripts/sync-awqat.mjs",
     "test": "TZ=Australia/Melbourne vitest run",
+    "test:data": "vitest run tests/syncedData.test.ts",
     "mosques:data": "node scripts/sync-mosque-timetables.mjs"
   },
   "dependencies": {

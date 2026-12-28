@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
 
   // Never intercept Range requests (browser audio scrubbing/streaming) or the update check
   if (event.request.headers.has('range')) return;
-  if (url.pathname.endsWith('/version.json')) return;
+  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('/sync.json')) return;
 
   // Network-First for HTML navigation and JS/CSS assets so updates reflect immediately
   if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
