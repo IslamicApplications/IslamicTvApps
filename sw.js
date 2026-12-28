@@ -1,38 +1,40 @@
-// Service Worker for the Islamic TV app (Network-First)
-const CACHE_NAME = 'islamic-tv-v1';
+// Service Worker for the Islamic TV app (Network-First for app shell, Cache-First for same-origin media/data)
+const CACHE_NAME = 'islamic-tv-v2';
 
 const ESSENTIAL_ASSETS = [
   './',
   './index.html',
   './favicon.svg',
   './logo.svg',
+  './icon-512.png',
   './manifest.webmanifest',
-  './hadith/v3/index.json'
+  './hadith/v3/index.json',
+  './audio/adhan_makkah.mp3',
+  './audio/iqamah_makkah.mp3',
+  './audio/dua_makkah.mp3'
 ];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ESSENTIAL_ASSETS).catch((err) => {
-        console.warn('Cache addAll non-critical skip:', err);
-      });
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      // Cache each essential asset independently so one slow audio file never blocks install
+      Promise.allSettled(ESSENTIAL_ASSETS.map((asset) => cache.add(asset)))
+    )
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys().then((keys) =>
+      Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
-            console.log('Purging old cache:', key);
             return caches.delete(key);
           }
         })
-      );
-    }).then(() => self.clients.claim())
+      )
+    ).then(() => self.clients.claim())
   );
 });
 
@@ -41,9 +43,15 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // The Quran API and its audio streams (and the English translations') go straight to the network (recitations are large, streamed in parts)
-  if (url.hostname.endsWith('quran.com') || url.hostname.endsWith('quranicaudio.com') || url.hostname.endsWith('qurancentral.com') || url.hostname.endsWith('islamic.network')) return;
-  // The update check must always reach the network
+  // Bypass all third-party audio streams and APIs (Quran.com, Quran Central, mp3quran.net,
+  // Islamic Network, Internet Archive, QuranEnc, EveryAyah, etc.) so large streams and
+  // Range requests never bloat the cache or fail. Only cache same-origin requests and Google Fonts.
+  const isSameOrigin = url.origin === self.location.origin;
+  const isGoogleFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  if (!isSameOrigin && !isGoogleFont) return;
+
+  // Never intercept Range requests (browser audio scrubbing/streaming) or the update check
+  if (event.request.headers.has('range')) return;
   if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('/sync.json')) return;
 
   // Network-First for HTML navigation and JS/CSS assets so updates reflect immediately
@@ -64,7 +72,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-First for static images, audio and the Hadith library chunks (they never change)
+  // Cache-First for static images, bundled Azan/Du'a/Iqamah audio, Google Fonts and Hadith library chunks
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) return cachedResponse;
