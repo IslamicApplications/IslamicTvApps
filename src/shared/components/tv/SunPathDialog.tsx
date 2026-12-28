@@ -1,16 +1,20 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Orbit, Play, RotateCw, Square, Sun, X } from 'lucide-react';
-import { I18n, toArabicDigits } from '../../i18n';
-import { Mosque, PrayerTimesResult, formatLocationLocalTime, mosqueDisplayName, mosqueLocationLabel, stripLeadingHourZero } from '../../utils/prayerTimes';
-import { buildSunDay, shadowRatio, SUN_MARKS, SunMarkName } from '../../utils/sunPath';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Orbit, Play, RotateCw, Square, Sun, X } from 'lucide-react';
+import { I18n } from '../../i18n';
+import { Mosque, PrayerTimesResult, mosqueDisplayName, mosqueLocationLabel } from '../../utils/prayerTimes';
+import { SUN_MARKS, SunMarkName } from '../../utils/sunPath';
 import { PrayerIcon } from '../PrayerIcon';
-import { SunPathScene, SunReading, SunSceneText, SunTarget } from './sunPathScene';
+import { SunTarget } from './sunPathScene';
+import { SunPathHandle, SunPathView, useSunTimes } from './SunPathView';
 
 interface SunPathDialogProps {
   i18n: I18n;
   mosque: Mosque;
   prayerData: PrayerTimesResult;
   phone: boolean;
+  /** Whether it takes a turn between the Hadiths on the TV */
+  slideOn: boolean;
+  onToggleSlide: () => void;
   onClose: () => void;
 }
 
@@ -25,89 +29,21 @@ export const SUN_MEANINGS: Record<SunMarkName | 'AsrHanafi', string> = {
   Isha: 'Begins when the evening twilight has faded from the sky.'
 };
 
-interface Reading {
-  time: string;
-  /** Whole degrees; negative below the horizon */
-  degrees: number;
-  shadow: string | null;
-}
-
-export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, prayerData, phone, onClose }) => {
+export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, prayerData, phone, slideOn, onToggleSlide, onClose }) => {
   const { t } = i18n;
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const viewRef = useRef<SunPathHandle>(null);
   const playRef = useRef<HTMLButtonElement>(null);
-  const sceneRef = useRef<SunPathScene | null>(null);
   const [target, setTargetState] = useState<SunTarget>('live');
-  const [reading, setReading] = useState<Reading | null>(null);
-
-  // The clock hands over a new prayerData every second: the scene only needs the day's times
-  const timesKey = [prayerData.localDateKey, prayerData.fajr, prayerData.sunrise, prayerData.dhuhr, prayerData.asr, prayerData.maghrib, prayerData.isha].join('|');
-  const day = useMemo(() => buildSunDay(mosque, prayerData, new Date()), [mosque.id, timesKey]);
+  const { day, time, name: nameOf } = useSunTimes(i18n, mosque, prayerData);
   const next = prayerData.nextPrayer.name;
-
-  const times: Record<SunMarkName, string> = {
-    Fajr: prayerData.fajr,
-    Sunrise: prayerData.sunrise,
-    Dhuhr: prayerData.dhuhr,
-    Asr: prayerData.asr,
-    Maghrib: prayerData.maghrib,
-    Isha: prayerData.isha
-  };
-  const showTime = (raw: string) => i18n.time(stripLeadingHourZero(raw));
-  // The page turns its own digits Arabic; text on the canvas needs it done here
-  const digits = (s: string) => (i18n.isArabic ? toArabicDigits(s) : s);
-  const nameOf = (name: SunMarkName) => i18n.prayer(prayerData.isFriday && name === 'Dhuhr' ? "Jumu'ah" : name);
-
-  const text = useMemo<SunSceneText>(
-    () => ({
-      rtl: i18n.isArabic,
-      compass: i18n.isArabic ? ['ش', 'ق', 'ج', 'غ'] : ['N', 'E', 'S', 'W'],
-      qibla: t('Qibla'),
-      marks: Object.fromEntries(
-        SUN_MARKS.map((name) => [name, { name: nameOf(name), time: phone ? undefined : digits(showTime(times[name])) }])
-      ) as SunSceneText['marks'],
-      next
-    }),
-    [i18n.language, timesKey, next, phone, prayerData.isFriday]
-  );
 
   useEffect(() => {
     if (!phone) playRef.current?.focus();
   }, [phone]);
 
-  useEffect(() => {
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const scene = new SunPathScene(canvasRef.current!, day, mosque, text, {
-      still,
-      onReading: ({ epoch, altitude }: SunReading) => {
-        const at = new Date(epoch);
-        const time = formatLocationLocalTime(mosque, at) ?? at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-        const degrees = Math.round(altitude);
-        const ratio = shadowRatio(altitude);
-        // Very long shadows, with the sun on the horizon, mean nothing to the eye
-        const shadow = ratio !== null && ratio < 20 ? ratio.toFixed(1) : null;
-        setReading((r) => (r && r.time === time && r.degrees === degrees && r.shadow === shadow ? r : { time, degrees, shadow }));
-      },
-      onPlayed: () => setTargetState('live')
-    });
-    sceneRef.current = scene;
-    setTargetState('live');
-    scene.start();
-    return () => scene.stop();
-  }, [mosque.id]);
-
-  useEffect(() => sceneRef.current?.update(day, text), [day, text]);
-
   const setTarget = (to: SunTarget) => {
     setTargetState(to);
-    sceneRef.current?.setTarget(to);
-  };
-
-  // Turning it with a finger or the mouse
-  const dragRef = useRef<{ x: number; y: number } | null>(null);
-  const endDrag = () => {
-    dragRef.current = null;
-    sceneRef.current?.endDrag();
+    viewRef.current?.setTarget(to);
   };
 
   const meaningOf: SunMarkName = SUN_MARKS.find((name) => name === target) ?? next;
@@ -148,40 +84,16 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
         </div>
 
         <div className={`flex ${phone ? 'flex-col gap-3' : 'flex-1 min-h-0 gap-8'}`}>
-          {/* The sky keeps its own colours in every theme, so its text is not the theme's white */}
-          <div className={`relative overflow-hidden bg-[#0c1224] ${phone ? 'h-[300px] shrink-0 rounded-xl' : 'flex-1 min-w-0 rounded-[20px]'}`}>
-            <canvas
-              ref={canvasRef}
-              role="img"
-              aria-label={t("3D view of the sun's path over the mosque, with the prayer times marked on it")}
-              className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"
-              style={{ touchAction: 'pan-y' }}
-              onPointerDown={(e) => {
-                dragRef.current = { x: e.clientX, y: e.clientY };
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                if (!dragRef.current) return;
-                sceneRef.current?.drag(e.clientX - dragRef.current.x, e.clientY - dragRef.current.y);
-                dragRef.current = { x: e.clientX, y: e.clientY };
-              }}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
-            />
-            {reading && (
-              <div className={`absolute pointer-events-none text-[#fff] ${phone ? 'top-3 start-3.5' : 'top-7 start-8'}`}>
-                <div className={`font-sans tabular-nums font-medium leading-none ${phone ? 'text-xl' : 'text-[46px]'}`}>{showTime(reading.time)}</div>
-                <div className={`text-[#e8ecf4] ${phone ? 'text-[11px] mt-1' : 'text-[21px] mt-3'}`}>
-                  {reading.degrees >= 0
-                    ? t('Sun {deg}° above the horizon', { deg: reading.degrees })
-                    : t('Sun {deg}° below the horizon', { deg: -reading.degrees })}
-                </div>
-                {reading.shadow && (
-                  <div className={`text-[#e8ecf4] ${phone ? 'text-[11px]' : 'text-[21px] mt-1'}`}>{t('Shadow {n} × height', { n: reading.shadow })}</div>
-                )}
-              </div>
-            )}
-          </div>
+          <SunPathView
+            ref={viewRef}
+            i18n={i18n}
+            mosque={mosque}
+            prayerData={prayerData}
+            phone={phone}
+            draggable
+            onPlayed={() => setTargetState('live')}
+            className={phone ? 'h-[300px] shrink-0 rounded-xl' : 'flex-1 min-w-0 rounded-[20px]'}
+          />
 
           <div className={`flex flex-col ${phone ? 'gap-3' : 'w-[440px] shrink-0 gap-6'}`}>
             <div className={`grid ${phone ? 'grid-cols-3 gap-2' : 'flex-1 min-h-0 grid-cols-1 gap-2.5'}`}>
@@ -199,14 +111,14 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
                     {!phone && <PrayerIcon prayer={name} className={`w-7 h-7 shrink-0 ${name === next ? 'text-amber-300' : 'text-neutral-400'}`} />}
                     <span className={`font-medium ${phone ? 'text-xs text-neutral-300' : 'text-[25px] text-white flex-1 text-start'}`}>{nameOf(name)}</span>
                     <span className={`font-sans tabular-nums font-medium whitespace-nowrap ${phone ? 'text-sm' : 'text-[25px]'} ${name === next ? 'text-amber-300' : 'text-white'}`}>
-                      {showTime(times[name])}
+                      {time(name)}
                     </span>
                   </button>
                 );
               })}
             </div>
 
-            <p className={`text-neutral-300 leading-relaxed ${phone ? 'text-[13px] min-h-10' : 'text-[21px] min-h-[102px]'}`} aria-live="polite">
+            <p className={`text-neutral-300 leading-relaxed ${phone ? 'text-[13px] min-h-10' : 'text-[21px] min-h-[68px]'}`} aria-live="polite">
               <span className="font-semibold text-white">{nameOf(meaningOf)}</span> · {t(meaning)}
             </p>
 
@@ -224,11 +136,27 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
                 <span>{t('Now')}</span>
               </button>
               {!phone && (
-                <button onClick={() => sceneRef.current?.turn()} className={`${control} ${quiet}`} title={t('Turn the view')} aria-label={t('Turn the view')}>
+                <button onClick={() => viewRef.current?.turn()} className={`${control} ${quiet}`} title={t('Turn the view')} aria-label={t('Turn the view')}>
                   <RotateCw className={iconSize} strokeWidth={1.75} />
                 </button>
               )}
             </div>
+
+            {!phone && (
+              <button
+                onClick={onToggleSlide}
+                role="switch"
+                aria-checked={slideOn}
+                className={`${control} ${quiet} justify-between -mt-3`}
+              >
+                <span>{t('Show between Hadiths')}</span>
+                <span
+                  className={`w-7 h-7 rounded-md border flex items-center justify-center ${slideOn ? 'bg-amber-400 border-amber-400 text-neutral-950' : 'border-white/30'}`}
+                >
+                  {slideOn && <Check className="w-5 h-5" strokeWidth={2.5} />}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>

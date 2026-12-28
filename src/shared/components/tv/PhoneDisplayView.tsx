@@ -5,6 +5,7 @@ import {
   BookOpenText,
   Calendar,
   Check,
+  CloudAlert,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -52,6 +53,8 @@ interface PhoneDisplayViewProps {
   currentSecondsStr: string;
   currentHijriStr: string;
   occasion: IslamicOccasion | null;
+  /** The prayer times on this device may be out of date */
+  timesNote: string | null;
   adhkarWindow: AdhkarPeriod | null;
   qiblaDirection: string;
   quran: QuranPlayer;
@@ -94,6 +97,7 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
   currentSecondsStr,
   currentHijriStr,
   occasion,
+  timesNote,
   adhkarWindow,
   qiblaDirection,
   quran,
@@ -167,6 +171,12 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
             {i18n.date(mosqueDay, { weekday: 'short', day: 'numeric', month: 'short' })}
           </span>
         </div>
+        {timesNote && (
+          <div data-sync-note className="flex items-center justify-center text-xs font-medium text-amber-200 gap-1.5">
+            <CloudAlert className="w-4 h-4 shrink-0" />
+            <span>{timesNote}</span>
+          </div>
+        )}
         {occasion && (
           <div className="flex items-center justify-center text-xs font-medium text-amber-300/90 gap-1.5">
             <span aria-hidden="true">✦</span>

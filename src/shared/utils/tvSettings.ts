@@ -155,3 +155,28 @@ export async function shareOrCopyText(title: string, text: string): Promise<'sha
   } catch {}
   return 'failed';
 }
+
+const SUN_SLIDE_KEY = 'daily_hadith_tv_sun_slide_v1';
+
+/** Whether the 3D sun path takes a turn between the Hadiths (on unless turned off in its dialog). */
+export function getSunSlide(): boolean {
+  try {
+    return localStorage.getItem(SUN_SLIDE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function saveSunSlide(on: boolean): void {
+  try {
+    if (on) localStorage.removeItem(SUN_SLIDE_KEY);
+    else localStorage.setItem(SUN_SLIDE_KEY, '0');
+  } catch {}
+}
+
+/** The sun path comes after every fifth Hadith: about every three minutes at the usual speed */
+export const SUN_SLIDE_EVERY = 5;
+
+export function isSunSlideTurn(hadithsShown: number, on: boolean): boolean {
+  return on && hadithsShown > 0 && hadithsShown % SUN_SLIDE_EVERY === 0;
+}

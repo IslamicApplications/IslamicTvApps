@@ -19,6 +19,9 @@ interface MosqueTimetable {
 
 const data = timetableData as Record<string, MosqueTimetable>;
 
+/** The newest of the timetables, "YYYY-MM-DD" */
+export const TIMETABLES_FETCHED: string = Object.values(data).map((m) => m.fetched).sort().pop() ?? '';
+
 const IQAMA_PRAYERS: IqamaPrayer[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const ADHAN_INDEX: Record<IqamaPrayer, number> = { Fajr: 0, Dhuhr: 2, Asr: 3, Maghrib: 4, Isha: 5 };
 
