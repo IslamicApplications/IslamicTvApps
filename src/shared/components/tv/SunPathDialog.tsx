@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Orbit, Play, RotateCw, Square, Sun, X } from 'lucide-react';
+import { Check, Play, RotateCw, Square, Sun } from 'lucide-react';
 import { I18n } from '../../i18n';
 import { Mosque, PrayerTimesResult, mosqueDisplayName, mosqueLocationLabel } from '../../utils/prayerTimes';
 import { SUN_MARKS, SunMarkName } from '../../utils/sunPath';
 import { PrayerIcon } from '../PrayerIcon';
 import { SunTarget } from './sunPathScene';
 import { SunPathHandle, SunPathView, useSunTimes } from './SunPathView';
+import { MenuHeader } from './MenuHeader';
+import { choice } from './menuStyles';
 
 interface SunPathDialogProps {
   i18n: I18n;
@@ -51,37 +53,25 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
   const playing = target === 'play';
 
   const control = `inline-flex items-center justify-center gap-2.5 font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
-    phone ? 'flex-1 px-3 py-2.5 rounded-xl text-sm' : 'px-6 py-3.5 rounded-2xl text-[21px]'
+    phone ? 'flex-1 px-3 py-2.5 rounded-xl text-sm' : 'px-6 py-3.5 rounded-2xl text-[20px]'
   }`;
   const quiet = 'bg-white/10 hover:bg-white/20 text-neutral-100';
   const iconSize = phone ? 'w-4 h-4' : 'w-6 h-6';
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('Sun Path')} className={`fixed inset-0 z-50 flex items-center justify-center bg-black/85 ${phone ? 'p-3' : 'px-16 py-10'}`}>
+    <div role="dialog" aria-modal="true" aria-label={t('Sun path')} className={`fixed inset-0 z-50 flex items-center justify-center bg-black/85 ${phone ? 'p-3' : 'px-16 py-10'}`}>
       <div
         className={`w-full flex flex-col bg-[var(--tv-dialog)] border border-white/15 ${
           phone ? 'max-w-md max-h-full overflow-y-auto rounded-2xl p-4' : 'max-w-[1760px] h-full rounded-[24px] p-10'
         }`}
       >
-        <div className={`shrink-0 flex items-start justify-between gap-4 ${phone ? 'mb-3' : 'mb-7'}`}>
-          <div className="flex items-center gap-3 min-w-0">
-            <Orbit className={`text-amber-300 shrink-0 ${phone ? 'w-6 h-6' : 'w-9 h-9'}`} strokeWidth={1.5} />
-            <div className="min-w-0">
-              <h3 className={`font-serif font-bold text-white leading-tight ${phone ? 'text-2xl' : 'text-[42px]'}`}>{t('Sun Path')}</h3>
-              <p className={`text-neutral-400 truncate ${phone ? 'text-xs' : 'text-[20px]'}`}>
-                <bdi>{mosqueDisplayName(mosque, i18n.isArabic)}</bdi> · <bdi>{mosqueLocationLabel(mosque, i18n.isArabic)}</bdi>
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'}`}
-            title={t('Close')}
-            aria-label={t('Close')}
-          >
-            <X className={phone ? 'w-5 h-5' : 'w-8 h-8'} />
-          </button>
-        </div>
+        <MenuHeader
+          i18n={i18n}
+          phone={phone}
+          title={t('Sun path')}
+          note={<><bdi>{mosqueDisplayName(mosque, i18n.isArabic)}</bdi> · <bdi>{mosqueLocationLabel(mosque, i18n.isArabic)}</bdi></>}
+          onClose={onClose}
+        />
 
         <div className={`flex ${phone ? 'flex-col gap-3' : 'flex-1 min-h-0 gap-8'}`}>
           <SunPathView
@@ -106,11 +96,11 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
                     aria-pressed={chosen}
                     className={`flex cursor-pointer border transition-colors duration-150 ${
                       phone ? 'flex-col items-start gap-0.5 px-3 py-2 rounded-xl' : 'items-center gap-4 px-6 rounded-2xl'
-                    } ${chosen ? 'bg-amber-500/15 border-amber-400/55' : 'bg-white/5 hover:bg-white/10 border-white/10'}`}
+                    } ${choice(chosen)}`}
                   >
                     {!phone && <PrayerIcon prayer={name} className={`w-7 h-7 shrink-0 ${name === next ? 'text-amber-300' : 'text-neutral-400'}`} />}
-                    <span className={`font-medium ${phone ? 'text-xs text-neutral-300' : 'text-[25px] text-white flex-1 text-start'}`}>{nameOf(name)}</span>
-                    <span className={`font-sans tabular-nums font-medium whitespace-nowrap ${phone ? 'text-sm' : 'text-[25px]'} ${name === next ? 'text-amber-300' : 'text-white'}`}>
+                    <span className={`font-medium ${phone ? 'text-xs text-neutral-300' : 'text-[24px] text-white flex-1 text-start'}`}>{nameOf(name)}</span>
+                    <span className={`font-sans tabular-nums font-medium whitespace-nowrap ${phone ? 'text-sm' : 'text-[24px]'} ${name === next ? 'text-amber-300' : 'text-white'}`}>
                       {time(name)}
                     </span>
                   </button>
@@ -118,26 +108,26 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
               })}
             </div>
 
-            <p className={`text-neutral-300 leading-relaxed ${phone ? 'text-[13px] min-h-10' : 'text-[21px] min-h-[68px]'}`} aria-live="polite">
-              <span className="font-semibold text-white">{nameOf(meaningOf)}</span> · {t(meaning)}
+            <p className={`text-neutral-300 leading-relaxed ${phone ? 'text-sm min-h-10' : 'text-[20px] min-h-[68px]'}`} aria-live="polite">
+              <span className="font-medium text-white">{nameOf(meaningOf)}</span> · {t(meaning)}
             </p>
 
             <div className={`shrink-0 flex ${phone ? 'gap-2' : 'gap-3'}`}>
               <button
                 ref={playRef}
                 onClick={() => setTarget(playing ? 'live' : 'play')}
-                className={`${control} ${phone ? '' : 'flex-1'} bg-amber-400 hover:bg-amber-300 text-neutral-950`}
+                className={`${control} ${phone ? '' : 'flex-1'} bg-accent hover:bg-accent-hover text-neutral-950`}
               >
-                {playing ? <Square className={iconSize} strokeWidth={1.75} /> : <Play className={iconSize} strokeWidth={1.75} />}
+                {playing ? <Square className={iconSize} /> : <Play className={iconSize} />}
                 <span>{t(playing ? 'Stop' : 'Play the day')}</span>
               </button>
               <button onClick={() => setTarget('live')} disabled={target === 'live'} className={`${control} ${quiet} disabled:opacity-45 disabled:cursor-default`}>
-                <Sun className={iconSize} strokeWidth={1.75} />
+                <Sun className={iconSize} />
                 <span>{t('Now')}</span>
               </button>
               {!phone && (
                 <button onClick={() => viewRef.current?.turn()} className={`${control} ${quiet}`} title={t('Turn the view')} aria-label={t('Turn the view')}>
-                  <RotateCw className={iconSize} strokeWidth={1.75} />
+                  <RotateCw className={iconSize} />
                 </button>
               )}
             </div>
@@ -147,13 +137,13 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
                 onClick={onToggleSlide}
                 role="switch"
                 aria-checked={slideOn}
-                className={`${control} ${quiet} justify-between -mt-3`}
+                className={`${control} ${quiet} !justify-between -mt-2`}
               >
                 <span>{t('Show between Hadiths')}</span>
                 <span
-                  className={`w-7 h-7 rounded-md border flex items-center justify-center ${slideOn ? 'bg-amber-400 border-amber-400 text-neutral-950' : 'border-white/30'}`}
+                  className={`w-7 h-7 rounded-md border flex items-center justify-center ${slideOn ? 'bg-white/20 border-white/40 text-white' : 'border-white/30'}`}
                 >
-                  {slideOn && <Check className="w-5 h-5" strokeWidth={2.5} />}
+                  {slideOn && <Check className="w-5 h-5" />}
                 </span>
               </button>
             )}

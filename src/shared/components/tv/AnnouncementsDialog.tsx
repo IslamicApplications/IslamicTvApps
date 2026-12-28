@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Megaphone, Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { I18n } from '../../i18n';
 import {
   addAnnouncement,
@@ -14,6 +14,8 @@ import {
 } from '../../utils/announcements';
 import { IN_ANDROID_APP } from '../../utils/androidApp';
 import { afterLabel } from './AnnouncementStrip';
+import { MenuHeader } from './MenuHeader';
+import { choice } from './menuStyles';
 
 interface AnnouncementsDialogProps {
   i18n: I18n;
@@ -92,38 +94,26 @@ export const AnnouncementsDialog: React.FC<AnnouncementsDialogProps> = ({ i18n, 
         ? t('Today only')
         : t('Until {date}', { date: i18n.date(new Date(`${until}T12:00:00`), { weekday: 'short', day: 'numeric', month: 'short' }) });
 
-  const choice = (selected: boolean) =>
-    `px-5 py-3 rounded-2xl border text-[22px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
-      selected ? 'bg-amber-500/20 border-amber-400 text-white' : 'bg-white/5 border-white/10 text-neutral-200 hover:bg-white/10'
-    }`;
+  const option = (selected: boolean) =>
+    `px-5 py-3 rounded-2xl border text-[22px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${choice(selected)}`;
   const label = 'text-[20px] text-neutral-400 mb-2.5';
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('Announcements')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-16 py-10">
       <div className="w-full max-w-[1640px] max-h-full flex flex-col bg-[var(--tv-dialog)] border border-white/15 rounded-[24px] p-10">
-        <div className="shrink-0 flex items-start justify-between gap-4 border-b border-white/10 pb-6 mb-7">
-          <div className="flex items-center gap-4 min-w-0">
-            <Megaphone className="w-10 h-10 text-amber-300 shrink-0 rtl:-scale-x-100" strokeWidth={1.5} />
-            <div className="min-w-0">
-              <h3 className="font-serif leading-tight font-bold text-white text-[42px]">{t('Announcements')}</h3>
-              <p className="text-neutral-400 text-[20px]">{t('Shown across the top of this screen. They are kept on this device only.')}</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer p-4 rounded-2xl"
-            title={t('Close')}
-            aria-label={t('Close')}
-          >
-            <X className="w-8 h-8" />
-          </button>
-        </div>
+        <MenuHeader
+          i18n={i18n}
+          phone={false}
+          title={t('Announcements')}
+          note={t('Shown across the top of this screen. They are kept on this device only.')}
+          onClose={onClose}
+        />
 
         <div className="flex-1 min-h-0 flex gap-10">
           <form onSubmit={add} className="flex-1 min-w-0 flex flex-col gap-6">
             <div className="flex flex-wrap gap-3">
               {ANNOUNCEMENT_KINDS.map((k, i) => (
-                <button key={k} ref={i === 0 ? firstRef : undefined} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={choice(kind === k)}>
+                <button key={k} ref={i === 0 ? firstRef : undefined} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={option(kind === k)}>
                   {t(KIND_LABELS[k])}
                 </button>
               ))}
@@ -138,14 +128,14 @@ export const AnnouncementsDialog: React.FC<AnnouncementsDialogProps> = ({ i18n, 
                 placeholder={IN_ANDROID_APP ? t('Press OK to type') : undefined}
                 {...typeAfterOk}
                 onChange={(e) => setText(e.target.value)}
-                className="w-full bg-white/5 border border-white/15 text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-400 px-5 py-3.5 rounded-2xl text-[24px]"
+                className="w-full bg-white/5 border border-white/15 text-white placeholder:text-neutral-500 px-5 py-3.5 rounded-2xl text-[24px]"
               />
             </label>
             <div>
               <div className={label}>{t('Straight after a prayer (optional)')}</div>
               <div className="flex flex-wrap gap-3">
                 {AFTER_PRAYERS.map((p) => (
-                  <button key={p} type="button" aria-pressed={after === p} onClick={() => setAfter(after === p ? null : p)} className={choice(after === p)}>
+                  <button key={p} type="button" aria-pressed={after === p} onClick={() => setAfter(after === p ? null : p)} className={option(after === p)}>
                     {i18n.prayer(isFriday && p === 'Dhuhr' ? "Jumu'ah" : p)}
                   </button>
                 ))}
@@ -155,7 +145,7 @@ export const AnnouncementsDialog: React.FC<AnnouncementsDialogProps> = ({ i18n, 
               <div className={label}>{t('How long to show it')}</div>
               <div className="flex flex-wrap gap-3">
                 {DURATIONS.map((d) => (
-                  <button key={d.label} type="button" aria-pressed={days === d.days} onClick={() => setDays(d.days)} className={choice(days === d.days)}>
+                  <button key={d.label} type="button" aria-pressed={days === d.days} onClick={() => setDays(d.days)} className={option(days === d.days)}>
                     {t(d.label)}
                   </button>
                 ))}
@@ -164,7 +154,7 @@ export const AnnouncementsDialog: React.FC<AnnouncementsDialogProps> = ({ i18n, 
             <button
               type="submit"
               disabled={!ready}
-              className="self-start inline-flex items-center gap-3 px-7 py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-[24px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default"
+              className="self-start inline-flex items-center gap-3 px-7 py-4 rounded-2xl bg-accent hover:bg-accent-hover text-neutral-950 text-[24px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-default"
             >
               <Plus className="w-7 h-7" />
               <span>{t('Show on the screen')}</span>
@@ -178,7 +168,7 @@ export const AnnouncementsDialog: React.FC<AnnouncementsDialogProps> = ({ i18n, 
               {announcements.map((a) => (
                 <div key={a.id} className="flex items-center gap-4 px-5 py-4 rounded-2xl bg-white/5 border border-white/10">
                   <div className="flex-1 min-w-0">
-                    <div className="text-[18px] text-amber-300 font-medium">
+                    <div className="text-[18px] text-white font-medium">
                       {t(KIND_LABELS[a.kind])}
                       <span className="text-neutral-500"> · </span>
                       <span className="text-neutral-400 font-normal">{shownUntil(a.until)}</span>
@@ -195,7 +185,7 @@ export const AnnouncementsDialog: React.FC<AnnouncementsDialogProps> = ({ i18n, 
                     title={t('Remove')}
                     aria-label={t('Remove')}
                   >
-                    <Trash2 className="w-6 h-6" strokeWidth={1.5} />
+                    <Trash2 className="w-6 h-6" />
                   </button>
                 </div>
               ))}

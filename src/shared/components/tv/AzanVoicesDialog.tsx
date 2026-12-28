@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Check, ChevronDown, Play, Square, Volume2, X } from 'lucide-react';
+import { Bell, Check, ChevronDown, Play, Square, Volume2 } from 'lucide-react';
 import { I18n } from '../../i18n';
 import {
   AZAN_PRAYERS,
@@ -29,6 +29,8 @@ import {
   saveReminderSettings
 } from '../../utils/prayerReminders';
 import { isBackKey } from '../../hooks/useBackHandler';
+import { MenuHeader } from './MenuHeader';
+import { choice, toggle } from './menuStyles';
 
 const MUEZZIN_IDS = Object.keys(MUEZZIN_SOURCES) as MuezzinId[];
 const VOLUME_STEPS = [0.5, 0.75, 0.95, 1.0] as const;
@@ -229,20 +231,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
           phone ? 'max-w-lg rounded-2xl p-4' : 'max-w-[1300px] rounded-[24px] p-10'
         }`}
       >
-        <div className={`shrink-0 flex items-center justify-between border-b border-white/10 ${phone ? 'pb-3 mb-2' : 'pb-5 mb-3'}`}>
-          <div className="min-w-0">
-            <h3 className={`font-serif leading-tight font-bold text-white ${phone ? 'text-2xl' : 'text-[48px]'}`}>{t('Azan Voices')}</h3>
-            <p className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[22px]'}`}>{t('Press OK on Change to pick a voice for each prayer')}</p>
-          </div>
-          <button
-            onClick={onClose}
-            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'}`}
-            title={t('Close')}
-            aria-label={t('Close')}
-          >
-            <X className={phone ? 'w-5 h-5' : 'w-8 h-8'} />
-          </button>
-        </div>
+        <MenuHeader i18n={i18n} phone={phone} title={t('Azan voices')} note={t('Press OK on Change to pick a voice for each prayer')} onClose={onClose} />
 
         {/* Extra top/bottom padding keeps the first row's text & TV focus ring from clipping */}
         <div className={`flex-1 min-h-0 flex flex-col overflow-y-auto ${phone ? 'gap-2.5 py-2 px-0.5' : 'gap-2.5 py-3 px-2'}`}>
@@ -256,14 +245,14 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                 key={row.key}
                 className={`flex items-center border ${
                   phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'
-                } ${isDefaultRow ? 'bg-amber-500/10 border-amber-500/30' : 'bg-white/5 border-white/10'}`}
+                } ${isDefaultRow ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}
               >
-                <div className={`font-bold text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{row.label}</div>
+                <div className={`font-medium text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{row.label}</div>
                 <div className="flex-1 min-w-0">
-                  <div className={`font-semibold text-amber-200 truncate ${phone ? 'text-sm' : 'text-[26px]'}`}>
+                  <div className={`text-neutral-200 ${phone ? 'text-sm' : 'text-[26px]'}`}>
                     {t(MUEZZIN_SOURCES[effective].name)}
                   </div>
-                  <div className={`text-neutral-400 truncate ${phone ? 'text-xs' : 'text-[20px]'}`}>
+                  <div className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[20px]'}`}>
                     {isDefaultRow ? t('Used by every prayer set to Default') : own ? t(MUEZZIN_SOURCES[own].location) : t('Default')}
                   </div>
                 </div>
@@ -271,7 +260,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                   <button
                     ref={index === 0 ? firstButtonRef : undefined}
                     onClick={() => (isDefaultRow ? cycleDefaultMuezzin() : cyclePrayerMuezzin(row.key as AzanPrayer))}
-                    className={`bg-white/10 hover:bg-white/20 font-bold text-white cursor-pointer ${
+                    className={`bg-white/10 hover:bg-white/20 font-medium text-white cursor-pointer ${
                       phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'
                     }`}
                     title={t('Change {name} voice', { name: row.label })}
@@ -282,11 +271,9 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                     <button
                       onClick={() => toggleIqamahFor(row.key as AzanPrayer)}
                       aria-pressed={iqamahFor(row.key as AzanPrayer)}
-                      className={`font-bold text-center whitespace-nowrap cursor-pointer ${
+                      className={`border font-medium text-center whitespace-nowrap cursor-pointer ${
                         phone ? 'px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'min-w-[170px] px-5 py-3 rounded-2xl text-[20px]'
-                      } ${
-                        iqamahFor(row.key as AzanPrayer) ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30' : 'bg-white/5 text-neutral-500 hover:bg-white/15'
-                      }`}
+                      } ${toggle(iqamahFor(row.key as AzanPrayer))}`}
                       title={t('Turn the {prayer} Iqamah on or off', { prayer: row.label })}
                     >
                       {t(iqamahFor(row.key as AzanPrayer) ? 'Iqamah on' : 'Iqamah off')}
@@ -296,13 +283,9 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                     <button
                       onClick={() => toggleOpenFor(row.key as AzanPrayer)}
                       aria-pressed={azanSettings.openForPrayers?.[row.key as AzanPrayer] !== false}
-                      className={`font-bold text-center whitespace-nowrap cursor-pointer ${
+                      className={`border font-medium text-center whitespace-nowrap cursor-pointer ${
                         phone ? 'px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'min-w-[170px] px-5 py-3 rounded-2xl text-[20px]'
-                      } ${
-                        azanSettings.openForPrayers?.[row.key as AzanPrayer] !== false
-                          ? 'bg-sky-500/20 text-sky-200 hover:bg-sky-500/30'
-                          : 'bg-white/5 text-neutral-500 hover:bg-white/15'
-                      }`}
+                      } ${toggle(azanSettings.openForPrayers?.[row.key as AzanPrayer] !== false)}`}
                       title={t('Open the app for the {prayer} Azan or not', { prayer: row.label })}
                     >
                       {t(azanSettings.openForPrayers?.[row.key as AzanPrayer] !== false ? 'Opens' : "Doesn't open")}
@@ -311,7 +294,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                   <button
                     onClick={() => togglePreview(row.key, effective)}
                     className={`cursor-pointer ${phone ? 'p-2.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl' : 'p-4 rounded-2xl'} ${
-                      isPreviewing ? 'bg-rose-500 text-white' : 'bg-amber-500 text-neutral-950'
+                      isPreviewing ? 'bg-accent text-neutral-950' : 'bg-white/10 hover:bg-white/20 text-white'
                     }`}
                     title={t(isPreviewing ? 'Stop {name} preview' : 'Listen to {name} voice', { name: row.label })}
                     aria-label={t(isPreviewing ? 'Stop {name} preview' : 'Listen to {name} voice', { name: row.label })}
@@ -325,38 +308,36 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
 
           {/* Azan Volume */}
           <div className={`flex items-center border bg-white/5 border-white/10 ${phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'}`}>
-            <div className={`font-bold text-white flex items-center gap-2 ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>
-              <Volume2 className={phone ? 'w-4 h-4 text-amber-300' : 'w-7 h-7 text-amber-300'} />
-              <span>{t('Azan Volume')}</span>
+            <div className={`font-medium text-white flex items-center gap-2 ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>
+              <Volume2 className={phone ? 'w-4 h-4 text-neutral-400' : 'w-7 h-7 text-neutral-400'} />
+              <span>{t('Azan volume')}</span>
             </div>
             <div className={`flex-1 min-w-0 text-neutral-400 ${phone ? 'text-xs' : 'text-[20px]'}`}>
               {t('Volume for Azan, Iqamah and Du\'a recordings')}
             </div>
             <button
               onClick={() => updateAzanSettings({ ...azanSettings, volume: nextVolumeStep(azanSettings.volume ?? 0.95) })}
-              className={`bg-white/10 hover:bg-white/20 font-bold text-amber-200 font-mono cursor-pointer ${
+              className={`bg-white/10 hover:bg-white/20 font-medium text-white tabular-nums cursor-pointer ${
                 phone ? 'px-4 py-2 min-h-[40px] rounded-xl text-sm' : 'min-w-[130px] px-7 py-3 rounded-2xl text-[22px]'
               }`}
-              title={t('Azan Volume')}
+              title={t('Azan volume')}
             >
               {volumePercent}%
             </button>
           </div>
 
           {/* The Iqamah, played when the Iqamah countdown ends */}
-          <div className={`flex items-center border bg-emerald-500/10 border-emerald-500/30 ${phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'}`}>
-            <div className={`font-bold text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{t('Iqamah')}</div>
+          <div className={`flex items-center border bg-white/5 border-white/10 ${phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'}`}>
+            <div className={`font-medium text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{t('Iqamah')}</div>
             <div className="flex-1 min-w-0">
-              <div className={`font-semibold text-amber-200 truncate ${phone ? 'text-sm' : 'text-[26px]'}`}>{t(IQAMAH_SOURCE.name)}</div>
+              <div className={`text-neutral-200 ${phone ? 'text-sm' : 'text-[26px]'}`}>{t(IQAMAH_SOURCE.name)}</div>
               <div className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[20px]'}`}>{t(iqamahOn ? 'Plays when the Iqamah countdown ends' : 'Off')}</div>
             </div>
             <div className={`flex items-center shrink-0 ${phone ? 'gap-2' : 'gap-4'}`}>
               <button
                 onClick={() => updateAzanSettings({ ...azanSettings, iqamahSound: !iqamahOn })}
                 aria-pressed={iqamahOn}
-                className={`font-bold cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${
-                  iqamahOn ? 'bg-emerald-500/25 text-emerald-200 hover:bg-emerald-500/35' : 'bg-white/10 text-neutral-300 hover:bg-white/20'
-                }`}
+                className={`border font-medium cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${toggle(iqamahOn)}`}
                 title={t('Turn the Iqamah on or off')}
               >
                 {t(iqamahOn ? 'On' : 'Off')}
@@ -364,7 +345,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
               <button
                 onClick={() => togglePreview('iqamah', 'iqamah')}
                 className={`cursor-pointer ${phone ? 'p-2.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl' : 'p-4 rounded-2xl'} ${
-                  previewingRow === 'iqamah' ? 'bg-rose-500 text-white' : 'bg-amber-500 text-neutral-950'
+                  previewingRow === 'iqamah' ? 'bg-accent text-neutral-950' : 'bg-white/10 hover:bg-white/20 text-white'
                 }`}
                 title={t(previewingRow === 'iqamah' ? 'Stop the Iqamah preview' : 'Listen to the Iqamah')}
                 aria-label={t(previewingRow === 'iqamah' ? 'Stop the Iqamah preview' : 'Listen to the Iqamah')}
@@ -376,8 +357,8 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
 
           {/* Android TV app: open over other apps and out of standby for the Azan */}
           {bridge && (
-            <div className="flex items-center gap-6 px-7 py-3 rounded-3xl border bg-sky-500/10 border-sky-500/30">
-              <div className="w-[300px] shrink-0 text-[28px] font-bold text-white">{t('Open for the Azan')}</div>
+            <div className="flex items-center gap-6 px-7 py-3 rounded-3xl border bg-white/5 border-white/10">
+              <div className="w-[300px] shrink-0 text-[28px] font-medium text-white">{t('Open for the Azan')}</div>
               <div className="flex-1 min-w-0">
                 <div className="text-[22px] text-neutral-200">
                   {t(
@@ -398,7 +379,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
               {openForAzan && wakeStatus && (!wakeStatus.overlay || !wakeStatus.exact) && (
                 <button
                   onClick={() => (wakeStatus.overlay ? bridge.openExactAlarmSettings() : bridge.openOverlaySettings())}
-                  className="px-7 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-[22px] font-bold text-white whitespace-nowrap cursor-pointer"
+                  className="px-7 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-[22px] font-medium text-white whitespace-nowrap cursor-pointer"
                   title={t('Open the TV settings to allow it')}
                 >
                   {t('Allow')}
@@ -408,9 +389,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                 ref={openForAzanButtonRef}
                 onClick={() => updateAzanSettings({ ...azanSettings, openForAzan: !openForAzan })}
                 aria-pressed={openForAzan}
-                className={`px-7 py-3 rounded-2xl text-[22px] font-bold cursor-pointer ${
-                  openForAzan ? 'bg-sky-500/25 text-sky-200 hover:bg-sky-500/35' : 'bg-white/10 text-neutral-300 hover:bg-white/20'
-                }`}
+                className={`px-7 py-3 rounded-2xl text-[22px] border font-medium cursor-pointer ${toggle(openForAzan)}`}
                 title={t('Turn opening for the Azan on or off')}
               >
                 {t(openForAzan ? 'On' : 'Off')}
@@ -420,19 +399,17 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
 
           {/* Browser Prayer Reminders (phones & desktop browsers) */}
           {notificationsSupported && (
-            <div className={`flex items-center border bg-sky-500/10 border-sky-500/30 ${phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'}`}>
-              <div className={`font-bold text-white flex items-center gap-2 ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>
-                <Bell className={phone ? 'w-4 h-4 text-sky-300' : 'w-7 h-7 text-sky-300'} />
-                <span>{t('Prayer Reminders')}</span>
+            <div className={`flex items-center border bg-white/5 border-white/10 ${phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'}`}>
+              <div className={`font-medium text-white flex items-center gap-2 ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>
+                <Bell className={phone ? 'w-4 h-4 text-neutral-400' : 'w-7 h-7 text-neutral-400'} />
+                <span>{t('Prayer reminders')}</span>
               </div>
               <div className={`flex-1 min-w-0 text-neutral-300 ${phone ? 'text-xs' : 'text-[20px]'}`}>
                 {t('Notify me before the Adhan')}
               </div>
               <button
                 onClick={cycleReminderMinutes}
-                className={`font-bold whitespace-nowrap cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${
-                  reminders.minutesBefore > 0 ? 'bg-sky-500/25 text-sky-200 hover:bg-sky-500/35' : 'bg-white/10 text-neutral-300 hover:bg-white/20'
-                }`}
+                className={`border font-medium whitespace-nowrap cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${toggle(reminders.minutesBefore > 0)}`}
                 title={t('Notify me before the Adhan')}
               >
                 {reminders.minutesBefore > 0 ? t('{n} min', { n: reminders.minutesBefore }) : t('Off')}
@@ -443,7 +420,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
           {/* The Du'a after the Azan */}
           {DUA_IDS.length > 1 && (
             <div className={`flex items-center border bg-white/5 border-white/10 ${phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'}`}>
-              <div className={`font-bold text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{t("Du'a after Azan")}</div>
+              <div className={`font-medium text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{t("Du'a after Azan")}</div>
               <div className={`relative min-w-0 ${phone ? 'w-full' : 'flex-1'}`}>
                 <button
                   ref={duaButtonRef}
@@ -454,8 +431,8 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                   title={t("Change the Du'a recitation")}
                 >
                   <div className="flex-1 min-w-0">
-                    <div className={`font-semibold text-amber-200 truncate ${phone ? 'text-sm' : 'text-[26px]'}`}>{t(DUA_SOURCES[getDuaForSettings(azanSettings)].name)}</div>
-                    <div className={`text-neutral-400 truncate ${phone ? 'text-xs' : 'text-[20px]'}`}>{t(DUA_SOURCES[getDuaForSettings(azanSettings)].location)}</div>
+                    <div className={`text-neutral-200 ${phone ? 'text-sm' : 'text-[26px]'}`}>{t(DUA_SOURCES[getDuaForSettings(azanSettings)].name)}</div>
+                    <div className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[20px]'}`}>{t(DUA_SOURCES[getDuaForSettings(azanSettings)].location)}</div>
                   </div>
                   <ChevronDown className={`shrink-0 text-neutral-300 transition-transform ${phone ? 'w-5 h-5' : 'w-8 h-8'} ${duaMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -475,7 +452,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                       const to = e.relatedTarget as Node | null;
                       if (duaMenuOpenRef.current && !e.currentTarget.contains(to) && to !== duaButtonRef.current) closeDuaMenu();
                     }}
-                    className="absolute bottom-full inset-x-0 mb-2 z-10 flex flex-col gap-1 p-2 rounded-2xl bg-[var(--tv-dialog)] border border-amber-500/40 shadow-2xl"
+                    className="absolute bottom-full inset-x-0 mb-2 z-10 flex flex-col gap-1 p-2 rounded-2xl bg-[var(--tv-dialog)] border border-white/25 shadow-2xl"
                   >
                     <div role="listbox" className="flex flex-col gap-1">
                       {DUA_IDS.map((id) => {
@@ -487,13 +464,11 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                             role="option"
                             aria-selected={chosen}
                             onClick={() => chooseDua(id)}
-                            className={`flex items-center text-start cursor-pointer ${phone ? 'gap-2 px-3 py-2 rounded-lg' : 'gap-4 px-5 py-2.5 rounded-xl'} ${
-                              chosen ? 'bg-amber-500/20' : 'hover:bg-white/10 focus:bg-white/10'
-                            }`}
+                            className={`flex items-center border text-start cursor-pointer ${phone ? 'gap-2 px-3 py-2 rounded-lg' : 'gap-4 px-5 py-2.5 rounded-xl'} ${choice(chosen)}`}
                           >
                             <div className="flex-1 min-w-0">
-                              <div className={`font-semibold text-white truncate ${phone ? 'text-sm' : 'text-[24px]'}`}>{t(DUA_SOURCES[id].name)}</div>
-                              <div className={`text-neutral-400 truncate ${phone ? 'text-xs' : 'text-[18px]'}`}>{t(DUA_SOURCES[id].location)}</div>
+                              <div className={`font-medium text-white truncate ${phone ? 'text-sm' : 'text-[24px]'}`}>{t(DUA_SOURCES[id].name)}</div>
+                              <div className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[18px]'}`}>{t(DUA_SOURCES[id].location)}</div>
                             </div>
                             {chosen && <Check className={`shrink-0 text-amber-300 ${phone ? 'w-4 h-4' : 'w-7 h-7'}`} />}
                           </button>
@@ -507,9 +482,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                 <button
                   onClick={() => updateAzanSettings({ ...azanSettings, duaAfterAzan: !duaOn })}
                   aria-pressed={duaOn}
-                  className={`font-bold cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${
-                    duaOn ? 'bg-emerald-500/25 text-emerald-200 hover:bg-emerald-500/35' : 'bg-white/10 text-neutral-300 hover:bg-white/20'
-                  }`}
+                  className={`border font-medium cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${toggle(duaOn)}`}
                   title={t("Turn the Du'a after the Azan on or off")}
                 >
                   {t(duaOn ? 'On' : 'Off')}
@@ -517,7 +490,7 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
                 <button
                   onClick={() => togglePreview('dua', 'dua')}
                   className={`cursor-pointer ${phone ? 'p-2.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl' : 'p-4 rounded-2xl'} ${
-                    previewingRow === 'dua' ? 'bg-rose-500 text-white' : 'bg-amber-500 text-neutral-950'
+                    previewingRow === 'dua' ? 'bg-accent text-neutral-950' : 'bg-white/10 hover:bg-white/20 text-white'
                   }`}
                   title={t(previewingRow === 'dua' ? "Stop the Du'a preview" : "Listen to the Du'a")}
                   aria-label={t(previewingRow === 'dua' ? "Stop the Du'a preview" : "Listen to the Du'a")}
@@ -530,17 +503,15 @@ export const AzanVoicesDialog: React.FC<AzanVoicesDialogProps> = ({
 
           {/* Post-Prayer Adhkar screen */}
           <div className={`flex items-center border bg-white/5 border-white/10 ${phone ? 'flex-wrap gap-2.5 px-3.5 py-3 rounded-2xl' : 'gap-6 px-7 py-3 rounded-3xl'}`}>
-            <div className={`font-bold text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{t('Adhkar after Prayer')}</div>
+            <div className={`font-medium text-white ${phone ? 'w-full text-base' : 'w-[300px] shrink-0 text-[28px]'}`}>{t('Adhkar after prayer')}</div>
             <div className={`flex-1 min-w-0 text-neutral-400 ${phone ? 'text-xs' : 'text-[20px]'}`}>
               {t('Shows Sunnah remembrances for 4 minutes after prayer ends')}
             </div>
             <button
               onClick={() => updateAzanSettings({ ...azanSettings, postPrayerAdhkar: !adhkarOn })}
               aria-pressed={adhkarOn}
-              className={`font-bold cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${
-                adhkarOn ? 'bg-emerald-500/25 text-emerald-200 hover:bg-emerald-500/35' : 'bg-white/10 text-neutral-300 hover:bg-white/20'
-              }`}
-              title={t('Turn Post-Prayer Adhkar on or off')}
+              className={`border font-medium cursor-pointer ${phone ? 'px-3.5 py-2 min-h-[40px] rounded-xl text-xs' : 'px-7 py-3 rounded-2xl text-[22px]'} ${toggle(adhkarOn)}`}
+              title={t('Turn the Adhkar after prayer on or off')}
             >
               {t(adhkarOn ? 'On' : 'Off')}
             </button>

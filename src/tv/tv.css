@@ -1,18 +1,11 @@
-/* TV: viewed from across the room with a remote, so focus stays crisp and unmistakable without neon bloom */
+/* TV: viewed from across the room with a remote. Where the remote is has its own light outline
+   (dark on the light theme), so it is never mistaken for the gold of the chosen item. */
 button:focus,
 a:focus,
+input:focus,
 [tabindex]:focus {
-  outline: 3px solid #fbbf24;
-  outline-offset: 3px;
-}
-
-/* Follow the TV theme's accent colour where supported */
-@supports (color: color-mix(in oklab, red, blue)) {
-  button:focus,
-  a:focus,
-  [tabindex]:focus {
-    outline-color: var(--color-amber-400, #fbbf24);
-  }
+  outline: 4px solid var(--color-white, #fff);
+  outline-offset: var(--focus-offset, 3px);
 }
 
 html,

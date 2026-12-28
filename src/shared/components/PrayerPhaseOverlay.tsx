@@ -107,8 +107,8 @@ export const PrayerPhaseOverlay: React.FC<PrayerPhaseOverlayProps> = ({ phase, i
           phone ? 'gap-3' : 'gap-6'
         }`}
       >
-        <div className={`font-serif font-bold text-neutral-400 ${phone ? 'text-4xl' : 'text-[64px]'}`}>
-          {t('{prayer} Prayer', { prayer: i18n.prayer(phase.prayer) })}
+        <div className={`font-serif font-medium text-neutral-400 ${phone ? 'text-4xl' : 'text-[64px]'}`}>
+          {t('{prayer} prayer', { prayer: i18n.prayer(phase.prayer) })}
         </div>
         <div className={phone ? 'text-xl' : 'text-[36px]'}>{t('Prayer in progress')}</div>
         <div className={`text-neutral-600 ${phone ? 'text-sm' : 'text-[22px]'}`}>{t('Please silence your phone')}</div>
@@ -140,7 +140,7 @@ export const PrayerPhaseOverlay: React.FC<PrayerPhaseOverlayProps> = ({ phase, i
       <div className="relative z-10 flex items-center gap-3">
         <PrayerIcon prayer={phase.prayer} className={`${phone ? 'w-7 h-7' : 'w-10 h-10'} text-amber-300`} />
         <div className={`font-serif font-medium text-amber-300 ${phone ? 'text-4xl' : 'text-[64px]'}`}>
-          {t('{prayer} Prayer', { prayer: i18n.prayer(phase.prayer) })}
+          {t('{prayer} prayer', { prayer: i18n.prayer(phase.prayer) })}
         </div>
       </div>
 
@@ -167,7 +167,7 @@ export const PrayerPhaseOverlay: React.FC<PrayerPhaseOverlayProps> = ({ phase, i
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
             className={`transition-[stroke-dashoffset,color] duration-700 ease-linear ${
-              lastMinute ? 'text-emerald-400' : 'text-amber-400'
+              lastMinute ? 'text-emerald-400' : 'text-amber-300'
             }`}
           />
         </svg>

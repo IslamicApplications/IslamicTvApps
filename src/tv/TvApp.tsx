@@ -59,9 +59,9 @@ export function TvApp() {
         </div>
         <button
           onClick={handleStart}
-          className="w-full max-w-xs px-8 py-4 rounded-xl bg-amber-400 active:bg-amber-300 text-neutral-950 text-lg font-semibold cursor-pointer transition-colors duration-150"
+          className="w-full max-w-xs px-8 py-4 rounded-xl bg-accent active:bg-accent-hover text-neutral-950 text-lg font-medium cursor-pointer transition-colors duration-150"
         >
-          {t('Tap to Start')}
+          {t('Tap to start')}
         </button>
         <p className="text-sm text-neutral-500">{t('Starting enables the automatic Azan sound')}</p>
       </div>
@@ -77,7 +77,7 @@ export function TvApp() {
           {/* The Android app's first Back on the prayer times (a second one leaves) */}
           {leaveHint && (
             <div role="status" className="fixed bottom-24 inset-x-0 z-[90] flex justify-center pointer-events-none">
-              <div className="px-10 py-5 rounded-full bg-neutral-900/95 border border-amber-500/50 text-[30px] font-semibold text-white shadow-2xl">
+              <div className="px-10 py-5 rounded-full bg-neutral-900/95 border border-accent/50 text-[30px] font-medium text-white shadow-2xl">
                 {t('Press Back again to leave')}
               </div>
             </div>
@@ -93,9 +93,9 @@ export function TvApp() {
           <button
             ref={startButtonRef}
             onClick={handleStart}
-            className="px-16 py-6 rounded-2xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-[36px] font-semibold cursor-pointer transition-colors duration-150"
+            className="px-16 py-6 rounded-2xl bg-accent hover:bg-accent-hover text-neutral-950 text-[36px] font-medium cursor-pointer transition-colors duration-150"
           >
-            {t('Press OK to Start')}
+            {t('Press OK to start')}
           </button>
           <p className="text-[22px] text-neutral-500">{t('Starting enables the automatic Azan sound on this TV')}</p>
         </div>

@@ -33,6 +33,8 @@ describe('Arabic interface', () => {
 
   it('translates times and Hijri months', () => {
     expect(formatTime('ar', '04:22 AM')).toBe('04:22 ص');
+    // Mosques write their Jumu'ah times in different ways
+    expect(formatTime('en', '12:30PM & 1:15pm')).toBe('12:30 PM & 1:15 PM');
     expect(formatHijri('ar', '20 Rabiʻ II 1448 AH')).toBe('20 ربيع الآخر 1448 هـ');
     expect(formatHijri('ar', 'Rabiʻ II – Jumada I 1448 AH')).toBe('ربيع الآخر – جمادى الأولى 1448 هـ');
   });

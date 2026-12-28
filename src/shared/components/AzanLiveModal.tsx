@@ -132,12 +132,12 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
             <div className="flex items-center gap-3">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
               <span className="text-[20px] font-sans font-medium text-amber-300">
-                {showingDua ? t("Du'a after Azan") : t('Azan (Adhan) Now Playing')}
+                {showingDua ? t("Du'a after Azan") : t('Azan now playing')}
               </span>
             </div>
 
             <div className="inline-flex items-center gap-2.5 text-neutral-300 text-[20px] font-medium">
-              <Building2 className="w-5 h-5 shrink-0 text-neutral-400" strokeWidth={1.5} />
+              <Building2 className="w-5 h-5 shrink-0 text-neutral-400" />
               <span className="truncate max-w-[680px]">
                 <bdi className="text-white">{mosqueDisplayName(mosque, i18n.isArabic)}</bdi> ·{' '}
                 <bdi className="whitespace-nowrap text-neutral-400">{mosqueLocationLabel(mosque, i18n.isArabic)}</bdi>
@@ -150,7 +150,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
               title={t('Close')}
               aria-label={t('Close')}
             >
-              <X className="w-6 h-6" strokeWidth={1.5} />
+              <X className="w-6 h-6" />
             </button>
           </div>
 
@@ -165,7 +165,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
               <div>
                 <div className="text-[20px] text-neutral-400 font-normal">{t('Time for')}</div>
                 <h2 className="font-serif text-[72px] leading-tight font-medium text-white mt-1">
-                  {t('{prayer} Prayer', { prayer: i18n.prayer(prayerName) })}
+                  {t('{prayer} prayer', { prayer: i18n.prayer(prayerName) })}
                 </h2>
                 <div className="text-[30px] font-sans tabular-nums text-amber-300 font-medium mt-1">{formattedTime}</div>
               </div>
@@ -185,7 +185,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
                 <button
                   autoFocus
                   onClick={onTapToPlay}
-                  className="w-full flex items-center justify-center gap-3 py-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold text-[22px] transition-colors duration-150 cursor-pointer"
+                  className="w-full flex items-center justify-center gap-3 py-4 rounded-xl bg-accent hover:bg-accent-hover text-neutral-950 font-medium text-[22px] transition-colors duration-150 cursor-pointer"
                 >
                   <Play className="w-6 h-6 fill-current" />
                   <span>{t('Tap to play the Azan')}</span>
@@ -212,21 +212,21 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
             {/* Right: Elevated Du'a after Azan */}
             <div
               className={`col-span-6 h-full flex flex-col justify-between p-8 rounded-2xl bg-black/30 border transition-colors duration-300 ${
-                showingDua ? 'border-amber-400/50' : 'border-white/10'
+                showingDua ? 'border-accent/50' : 'border-white/10'
               }`}
             >
               <div className="flex items-center justify-between gap-4 pb-5 border-b border-white/10">
                 <span className="text-[20px] text-amber-300 font-medium">{t("Du'a after Azan (Bukhari #614)")}</span>
                 <button
                   onClick={handleToggleReciteDua}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[19px] font-medium transition-colors duration-150 cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[20px] font-medium transition-colors duration-150 cursor-pointer ${
                     isRecitingDua
-                      ? 'bg-amber-400 text-neutral-950 font-semibold'
+                      ? 'bg-accent text-neutral-950 font-medium'
                       : 'bg-white/8 hover:bg-white/16 text-neutral-100'
                   }`}
                   title={t("Listen to Du'a recitation")}
                 >
-                  {isRecitingDua ? <Square className="w-5 h-5 fill-current" /> : <Volume2 className="w-5 h-5" strokeWidth={1.5} />}
+                  {isRecitingDua ? <Square className="w-5 h-5 fill-current" /> : <Volume2 className="w-5 h-5" />}
                   <span>{t(isRecitingDua ? "Stop Du'a" : "Recite Du'a")}</span>
                 </button>
               </div>
@@ -255,7 +255,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
                 <button
                   autoFocus={!soundBlocked}
                   onClick={handleStop}
-                  className="px-8 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold text-[20px] transition-colors duration-150 cursor-pointer"
+                  className="px-8 py-3.5 rounded-xl bg-accent hover:bg-accent-hover text-neutral-950 font-medium text-[20px] transition-colors duration-150 cursor-pointer"
                 >
                   {t('Dismiss Azan')}
                 </button>
@@ -281,7 +281,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs font-sans font-medium text-amber-300">
-              {showingDua ? t("Du'a after Azan") : t('Azan (Adhan) Now Playing')}
+              {showingDua ? t("Du'a after Azan") : t('Azan now playing')}
             </span>
           </div>
 
@@ -290,14 +290,14 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
             className="p-1.5 rounded-lg hover:bg-white/10 text-neutral-400 hover:text-white transition-colors duration-150 cursor-pointer"
             aria-label={t('Close')}
           >
-            <X className="w-5 h-5" strokeWidth={1.5} />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Center Azan Calligraphy */}
         <div className="relative z-10 py-5 text-center space-y-4">
           <div className="inline-flex items-center gap-2 max-w-full text-neutral-300 text-xs font-medium">
-            <Building2 className="w-3.5 h-3.5 shrink-0 text-neutral-400" strokeWidth={1.5} />
+            <Building2 className="w-3.5 h-3.5 shrink-0 text-neutral-400" />
             <span className="truncate">
               <bdi className="text-white">{mosqueDisplayName(mosque, i18n.isArabic)}</bdi> ·{' '}
               <bdi className="whitespace-nowrap text-neutral-400">{mosqueLocationLabel(mosque, i18n.isArabic)}</bdi>
@@ -307,7 +307,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
           <div>
             <div className="text-xs text-neutral-400 font-normal">{t('Time for')}</div>
             <h2 className="font-serif text-3xl md:text-5xl font-medium text-white mt-1">
-              {t('{prayer} Prayer', { prayer: i18n.prayer(prayerName) })}
+              {t('{prayer} prayer', { prayer: i18n.prayer(prayerName) })}
             </h2>
             <div className="text-sm font-sans tabular-nums text-amber-300 font-medium mt-1">{formattedTime}</div>
           </div>
@@ -328,7 +328,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
             <button
               autoFocus
               onClick={onTapToPlay}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold text-sm transition-colors duration-150 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-accent hover:bg-accent-hover text-neutral-950 font-medium text-sm transition-colors duration-150 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>{t('Tap to play the Azan')}</span>
@@ -353,19 +353,19 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
           )}
 
           {/* Du'a after Adhan */}
-          <div className={`p-4 rounded-xl bg-black/35 border text-start space-y-2.5 ${showingDua ? 'border-amber-400/50' : 'border-white/10'}`}>
+          <div className={`p-4 rounded-xl bg-black/35 border text-start space-y-2.5 ${showingDua ? 'border-accent/50' : 'border-white/10'}`}>
             <div className="flex items-center justify-between text-xs text-amber-300 font-medium">
               <span>{t("Du'a after Azan (Bukhari #614)")}</span>
               <button
                 onClick={handleToggleReciteDua}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
                   isRecitingDua
-                    ? 'bg-amber-400 text-neutral-950 font-semibold'
+                    ? 'bg-accent text-neutral-950 font-medium'
                     : 'bg-white/8 hover:bg-white/16 text-neutral-200'
                 }`}
                 title={t("Listen to Du'a recitation")}
               >
-                {isRecitingDua ? <Square className="w-3 h-3 fill-current" /> : <Volume2 className="w-3.5 h-3.5" strokeWidth={1.5} />}
+                {isRecitingDua ? <Square className="w-3 h-3 fill-current" /> : <Volume2 className="w-3.5 h-3.5" />}
                 <span>{t(isRecitingDua ? "Stop Du'a" : "Recite Du'a")}</span>
               </button>
             </div>
@@ -389,7 +389,7 @@ export const AzanLiveModal: React.FC<AzanLiveModalProps> = ({
           <button
             autoFocus={!soundBlocked}
             onClick={handleStop}
-            className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold text-xs transition-colors duration-150 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-neutral-950 font-medium text-xs transition-colors duration-150 cursor-pointer"
           >
             {t('Dismiss Azan')}
           </button>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Keyboard, X } from 'lucide-react';
 import { I18n } from '../../i18n';
+import { MenuHeader } from './MenuHeader';
 
 interface RemoteHelpDialogProps {
   i18n: I18n;
@@ -11,21 +11,21 @@ interface RemoteHelpDialogProps {
 const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: '↑ ↓ ← → / OK', label: 'Move focus and select' },
   { keys: 'Back / Esc', label: 'Close menu, stop Quran, or dismiss overlay' },
-  { keys: 'Ch + / Ch −', label: 'Next / previous Hadith or Surah' },
+  { keys: 'Ch + / Ch −', label: 'Next or previous Hadith or surah' },
   { keys: 'Play / Pause', label: 'Pause or resume Quran recitation' },
-  { keys: 'Q', label: 'Quran Recitation' },
-  { keys: 'A', label: 'Morning & Evening Adhkar' },
-  { keys: 'K', label: 'Qibla Direction' },
-  { keys: 'P', label: 'Sun Path' },
+  { keys: 'Q', label: 'Quran recitation' },
+  { keys: 'A', label: 'Morning & evening Adhkar' },
+  { keys: 'K', label: 'Qibla direction' },
+  { keys: 'P', label: 'Sun path' },
   { keys: 'N', label: 'Announcements' },
-  { keys: 'W', label: 'Wall-Clock Mode' },
-  { keys: 'T', label: 'Switch Theme' },
+  { keys: 'W', label: 'Wall-clock mode' },
+  { keys: 'T', label: 'Switch theme' },
   { keys: 'B', label: 'Screen brightness' },
   { keys: 'S', label: 'Hadith slide speed' },
   { keys: 'L', label: 'Language' },
   { keys: 'M', label: 'Mute or unmute Auto-Azan' },
-  { keys: 'F', label: 'Toggle Fullscreen' },
-  { keys: '? / H', label: 'Remote & Keyboard Shortcuts' }
+  { keys: 'F', label: 'Toggle fullscreen' },
+  { keys: '? / H', label: 'Remote & keyboard shortcuts' }
 ];
 
 export const RemoteHelpDialog: React.FC<RemoteHelpDialogProps> = ({ i18n, phone, onClose }) => {
@@ -49,28 +49,14 @@ export const RemoteHelpDialog: React.FC<RemoteHelpDialogProps> = ({ i18n, phone,
           phone ? 'max-w-lg rounded-2xl p-4' : 'max-w-[1260px] rounded-[24px] p-10'
         }`}
       >
-        <div className={`shrink-0 flex items-center justify-between gap-4 border-b border-white/10 ${phone ? 'pb-3 mb-3' : 'pb-6 mb-6'}`}>
-          <div className="flex items-center gap-3">
-            <Keyboard className={`text-amber-400 shrink-0 ${phone ? 'w-6 h-6' : 'w-10 h-10'}`} />
-            <div>
-              <h3 className={`font-serif leading-tight font-bold text-white ${phone ? 'text-2xl' : 'text-[46px]'}`}>
-                {t('Remote & Keyboard Shortcuts')}
-              </h3>
-              <p className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[20px]'}`}>
-                {t('Use your TV remote or keyboard for quick control')}
-              </p>
-            </div>
-          </div>
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'}`}
-            title={t('Close')}
-            aria-label={t('Close')}
-          >
-            <X className={phone ? 'w-5 h-5' : 'w-8 h-8'} />
-          </button>
-        </div>
+        <MenuHeader
+          i18n={i18n}
+          phone={phone}
+          title={t('Remote & keyboard shortcuts')}
+          note={t('Use your TV remote or keyboard for quick control')}
+          onClose={onClose}
+          closeRef={closeRef}
+        />
 
         <div className={`grid overflow-y-auto ${phone ? 'grid-cols-1 gap-2' : 'grid-cols-2 gap-4'}`}>
           {SHORTCUTS.map((s) => (
@@ -83,7 +69,7 @@ export const RemoteHelpDialog: React.FC<RemoteHelpDialogProps> = ({ i18n, phone,
               <span className={`text-neutral-200 font-medium ${phone ? 'text-xs' : 'text-[22px]'}`}>{t(s.label)}</span>
               <kbd
                 dir="ltr"
-                className={`shrink-0 font-mono font-bold bg-amber-500/15 border border-amber-500/35 text-amber-200 whitespace-nowrap ${
+                className={`shrink-0 font-sans font-medium bg-white/10 border border-white/20 border-b-white/40 text-white whitespace-nowrap ${
                   phone ? 'px-2.5 py-1 rounded-lg text-xs' : 'px-4 py-1.5 rounded-xl text-[20px]'
                 }`}
               >

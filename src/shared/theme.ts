@@ -13,12 +13,12 @@ import { Mosque, MOSQUE_CHANGE_EVENT, PrayerTimesResult, calculateMosquePrayerTi
 export type ThemeId = 'timeofday' | 'daynight' | 'obsidian' | 'emerald' | 'sapphire' | 'royal-gold' | 'parchment';
 
 export const THEMES: { id: ThemeId; label: string; swatch: string; description: string }[] = [
-  { id: 'timeofday', label: 'Time of Day', swatch: 'linear-gradient(135deg, #18285a, #0a3431, #33210a, #3a1236, #090d18)', description: 'Follows the prayer times: dawn, day, Asr, Maghrib and night' },
-  { id: 'daynight', label: 'Day & Night', swatch: 'linear-gradient(135deg, #f1e6cf 50%, #090d18 50%)', description: 'Parchment from sunrise to Maghrib, Obsidian at night' },
+  { id: 'timeofday', label: 'Time of day', swatch: 'linear-gradient(135deg, #18285a, #0a3431, #33210a, #3a1236, #090d18)', description: 'Follows the prayer times: dawn, day, Asr, Maghrib and night' },
+  { id: 'daynight', label: 'Day & night', swatch: 'linear-gradient(135deg, #f1e6cf 50%, #090d18 50%)', description: 'Parchment from sunrise to Maghrib, Obsidian at night' },
   { id: 'obsidian', label: 'Obsidian', swatch: '#090d18', description: '' },
   { id: 'emerald', label: 'Emerald', swatch: '#062016', description: '' },
   { id: 'sapphire', label: 'Sapphire', swatch: '#091630', description: '' },
-  { id: 'royal-gold', label: 'Royal Gold', swatch: '#241a08', description: '' },
+  { id: 'royal-gold', label: 'Royal gold', swatch: '#241a08', description: '' },
   { id: 'parchment', label: 'Parchment', swatch: '#f1e6cf', description: '' }
 ];
 
@@ -109,6 +109,9 @@ function paletteVariables(p: Palette): Record<string, string> {
       vars[`--color-neutral-${s}`] = LIGHT_NEUTRAL[s];
     }
   }
+  // Filled buttons carry dark text, so on the light theme they stay a bright gold
+  vars['--color-accent'] = shade(accent, p.light ? 500 : 300);
+  vars['--color-accent-hover'] = shade(accent, p.light ? 400 : 200);
   if (p.light) {
     vars['--color-white'] = 'oklch(24% 0.025 55)';
     vars['--color-black'] = 'oklch(97% 0.015 85)';

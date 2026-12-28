@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Languages, Moon, Pause, Play, Repeat, Search, Square, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Languages, Moon, Pause, Play, Repeat, Search, Square } from 'lucide-react';
+import { MenuHeader } from './tv/MenuHeader';
+import { choice, toggle } from './tv/menuStyles';
 import { ScrollArrows } from './ScrollArrows';
 import { IN_ANDROID_APP } from '../utils/androidApp';
 import {
@@ -769,8 +771,8 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
       <div className="bg-[var(--tv-panel)] flex flex-col gap-4 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="inline-flex items-center gap-2 text-emerald-300 text-xs font-medium shrink-0">
-            <BookOpen className="w-4 h-4" strokeWidth={1.5} />
-            <span>{t('Quran Recitation')}</span>
+            <BookOpen className="w-4 h-4" />
+            <span>{t('Quran recitation')}</span>
             {player.playing && (
               <span className="inline-flex items-end gap-0.5 h-3 ms-0.5" aria-hidden="true">
                 <span className="quran-wave-bar w-0.5 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '0ms' }} />
@@ -792,7 +794,7 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
           {showBismillah && <div className="font-arabic text-xl text-amber-300/90">{BISMILLAH}</div>}
           {arabic ? (
             <p dir="rtl" lang="ar" data-latin-digits className="font-arabic leading-[1.8] text-white" style={{ fontSize }}>
-              {arabic} <span className="text-amber-400/80 whitespace-nowrap">﴿{verseNumber.toLocaleString('ar-EG')}﴾</span>
+              {arabic} <span className="text-amber-300/80 whitespace-nowrap">﴿{verseNumber.toLocaleString('ar-EG')}﴾</span>
             </p>
           ) : (
             <p className="font-arabic text-3xl text-white/80">سورة {surah.ar}</p>
@@ -817,18 +819,18 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <button onClick={player.previous} className={phoneBtn} title={t('Previous Surah')} aria-label={t('Previous Surah')}>
+              <button onClick={player.previous} className={phoneBtn} title={t('Previous surah')} aria-label={t('Previous surah')}>
                 <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
               </button>
               <button
                 onClick={player.toggle}
-                className="p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-emerald-500 active:bg-emerald-400 text-neutral-950 cursor-pointer"
+                className="p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-accent active:bg-accent-hover text-neutral-950 cursor-pointer"
                 title={t(player.playing ? 'Pause' : 'Play')}
                 aria-label={t(player.playing ? 'Pause' : 'Play')}
               >
                 {player.playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
               </button>
-              <button onClick={player.next} className={phoneBtn} title={t('Next Surah')} aria-label={t('Next Surah')}>
+              <button onClick={player.next} className={phoneBtn} title={t('Next surah')} aria-label={t('Next surah')}>
                 <ChevronRight className="w-5 h-5 rtl:rotate-180" />
               </button>
             </div>
@@ -836,24 +838,24 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
               <button
                 onClick={player.cycleSleepTimer}
                 aria-pressed={player.sleepTimer !== 0}
-                className={`inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-medium cursor-pointer ${
                   player.sleepTimer !== 0
-                    ? 'bg-amber-500/20 border border-amber-400/40 text-amber-200'
+                    ? 'bg-white/20 text-white'
                     : 'bg-white/8 active:bg-white/16 text-neutral-300'
                 }`}
-                title={t('Sleep Timer')}
+                title={t('Sleep timer')}
               >
-                <Moon className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <Moon className="w-3.5 h-3.5" />
                 <span>
                   {player.sleepTimer === 0
                     ? t('Sleep')
                     : player.sleepTimer === 'surah'
-                      ? t('End of Surah')
+                      ? t('End of surah')
                       : t('{n} min', { n: player.sleepRemainingMin ?? player.sleepTimer })}
                 </span>
               </button>
-              <button onClick={onChoose} className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white/10 active:bg-white/20 text-white text-xs font-semibold cursor-pointer">
-                {t('Choose Surah')}
+              <button onClick={onChoose} className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white/10 active:bg-white/20 text-white text-xs font-medium cursor-pointer">
+                {t('Choose surah')}
               </button>
               <button onClick={player.stop} className={phoneBtn} title={t('Stop and show Hadiths')} aria-label={t('Stop and show Hadiths')}>
                 <Square className="w-4 h-4" />
@@ -871,8 +873,8 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
     <div className="absolute inset-0 z-20 bg-[var(--tv-panel)] flex flex-col px-12 py-10">
       <div className="shrink-0 flex items-center justify-between gap-6">
         <div className="inline-flex items-center gap-3 text-emerald-300 text-[22px] font-medium whitespace-nowrap">
-          <BookOpen className="w-6 h-6" strokeWidth={1.5} />
-          <span>{t('Quran Recitation')}</span>
+          <BookOpen className="w-6 h-6" />
+          <span>{t('Quran recitation')}</span>
           {player.playing && (
             <span className="inline-flex items-end gap-1 h-4 ms-1" aria-hidden="true">
               <span className="quran-wave-bar w-1 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '0ms' }} />
@@ -895,13 +897,13 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
         {showBismillah && <div className="font-arabic text-[40px] text-amber-300/90">{BISMILLAH}</div>}
         {showContextVerses && prevArabic && (
           <p dir="rtl" lang="ar" data-latin-digits className="font-arabic text-[26px] text-white/20 line-clamp-1 max-w-[90%]">
-            {prevArabic} <span className="text-amber-400/25">﴿{(verseNumber - 1).toLocaleString('ar-EG')}﴾</span>
+            {prevArabic} <span className="text-amber-300/25">﴿{(verseNumber - 1).toLocaleString('ar-EG')}﴾</span>
           </p>
         )}
         <div className="flex flex-col items-center gap-5 max-w-full">
           {arabic ? (
             <p dir="rtl" lang="ar" data-latin-digits className="font-arabic leading-[1.75] text-white" style={{ fontSize }}>
-              {arabic} <span className="text-amber-400/80 whitespace-nowrap">﴿{verseNumber.toLocaleString('ar-EG')}﴾</span>
+              {arabic} <span className="text-amber-300/80 whitespace-nowrap">﴿{verseNumber.toLocaleString('ar-EG')}﴾</span>
             </p>
           ) : (
             <p className="font-arabic text-[64px] text-white/80">سورة {surah.ar}</p>
@@ -914,7 +916,7 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
         </div>
         {showContextVerses && nextArabic && (
           <p dir="rtl" lang="ar" data-latin-digits className="font-arabic text-[26px] text-white/20 line-clamp-1 max-w-[90%]">
-            {nextArabic} <span className="text-amber-400/25">﴿{(verseNumber + 1).toLocaleString('ar-EG')}﴾</span>
+            {nextArabic} <span className="text-amber-300/25">﴿{(verseNumber + 1).toLocaleString('ar-EG')}﴾</span>
           </p>
         )}
       </div>
@@ -932,41 +934,41 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
             {status && <span className={`${player.timed ? 'ms-4 ' : ''}${player.error ? 'text-rose-300' : 'text-amber-300'}`}>{status}</span>}
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={player.previous} className={controlClass} title={t('Previous Surah')} aria-label={t('Previous Surah')}>
+            <button onClick={player.previous} className={controlClass} title={t('Previous surah')} aria-label={t('Previous surah')}>
               <ChevronLeft className="w-7 h-7 rtl:rotate-180" />
             </button>
             <button
               onClick={player.toggle}
-              className="p-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 cursor-pointer"
+              className="p-4 rounded-2xl bg-accent hover:bg-accent-hover text-neutral-950 cursor-pointer"
               title={t(player.playing ? 'Pause' : 'Play')}
               aria-label={t(player.playing ? 'Pause' : 'Play')}
             >
               {player.playing ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7" />}
             </button>
-            <button onClick={player.next} className={controlClass} title={t('Next Surah')} aria-label={t('Next Surah')}>
+            <button onClick={player.next} className={controlClass} title={t('Next surah')} aria-label={t('Next surah')}>
               <ChevronRight className="w-7 h-7 rtl:rotate-180" />
             </button>
             <button
               onClick={player.cycleSleepTimer}
               aria-pressed={player.sleepTimer !== 0}
-              className={`inline-flex items-center gap-2.5 px-5 py-4 rounded-2xl text-[20px] font-semibold cursor-pointer transition-colors duration-150 ${
+              className={`inline-flex items-center gap-2.5 px-5 py-4 rounded-2xl text-[20px] font-medium cursor-pointer transition-colors duration-150 ${
                 player.sleepTimer !== 0
-                  ? 'bg-amber-500/20 border border-amber-400/45 text-amber-200'
+                  ? 'bg-white/20 text-white'
                   : 'bg-white/8 hover:bg-white/16 text-neutral-200'
               }`}
-              title={t('Sleep Timer')}
+              title={t('Sleep timer')}
             >
-              <Moon className="w-6 h-6" strokeWidth={1.5} />
+              <Moon className="w-6 h-6" />
               <span>
                 {player.sleepTimer === 0
-                  ? t('Sleep Timer')
+                  ? t('Sleep timer')
                   : player.sleepTimer === 'surah'
-                    ? t('End of Surah')
+                    ? t('End of surah')
                     : t('{n} min', { n: player.sleepRemainingMin ?? player.sleepTimer })}
               </span>
             </button>
-            <button onClick={onChoose} className="px-5 py-4 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-[20px] font-semibold cursor-pointer">
-              {t('Choose Surah')}
+            <button onClick={onChoose} className="px-5 py-4 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-[20px] font-medium cursor-pointer">
+              {t('Choose surah')}
             </button>
             <button onClick={player.stop} className={controlClass} title={t('Stop and show Hadiths')} aria-label={t('Stop and show Hadiths')}>
               <Square className="w-7 h-7" />
@@ -1033,6 +1035,52 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
     onPlay();
   };
 
+  const wide = phone ? 'w-full justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm' : 'gap-3 px-6 py-4 rounded-2xl text-[22px] whitespace-nowrap';
+  // The main button: carry on where the last recitation stopped, or stop the one playing
+  const startOrStop = player.active ? (
+    <button onClick={onStop} className={`flex items-center border font-medium cursor-pointer bg-rose-500/15 border-rose-500/40 text-rose-200 ${wide}`}>
+      <Square className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
+      <span>{t('Stop')}</span>
+    </button>
+  ) : saved ? (
+    <button
+      onClick={() => {
+        player.resume();
+        onPlay();
+      }}
+      className={`flex items-center font-medium cursor-pointer bg-accent hover:bg-accent-hover text-neutral-950 ${wide}`}
+    >
+      <Play className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
+      <span>
+        {hasVerseTimings(saved.reciter)
+          ? t('Continue {surah} from verse {n}', {
+              surah: i18n.isArabic ? SURAHS[saved.surah - 1].ar : SURAHS[saved.surah - 1].en,
+              n: saved.verse
+            })
+          : t('Continue {surah} from {time}', {
+              surah: i18n.isArabic ? SURAHS[saved.surah - 1].ar : SURAHS[saved.surah - 1].en,
+              time: formatDuration(saved.time)
+            })}
+      </span>
+    </button>
+  ) : null;
+
+  // Typing needs a keyboard, so the TV app has no search
+  const searchBox = !IN_ANDROID_APP && (
+    <div className={`relative ${phone ? 'shrink-0 mb-3' : 'flex-1 min-w-[240px]'}`}>
+      <Search className={`pointer-events-none absolute top-1/2 -translate-y-1/2 start-4 text-neutral-400 ${phone ? 'w-4 h-4' : 'w-6 h-6'}`} />
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={t('Search surah by name or number…')}
+        className={`w-full bg-white/5 border border-white/15 text-white placeholder:text-neutral-500 ${
+          phone ? 'ps-10 pe-3 py-2 rounded-xl text-sm' : 'ps-14 pe-4 py-3.5 rounded-2xl text-[22px]'
+        }`}
+      />
+    </div>
+  );
+
   return (
     <div
       role="dialog"
@@ -1046,20 +1094,15 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
           phone ? 'max-w-lg rounded-2xl p-4' : 'max-w-[1500px] rounded-[24px] p-10'
         }`}
       >
-        <div className={`shrink-0 flex items-center justify-between gap-4 border-b border-white/10 ${phone ? 'pb-3 mb-3' : 'pb-5 mb-5'}`}>
-          <div>
-            <h3 className={`font-serif leading-tight font-bold text-white ${phone ? 'text-2xl' : 'text-[48px]'}`}>{t('Quran Recitation')}</h3>
-            <p className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[22px]'}`}>{t('Choose a surah to start. It pauses by itself for the Adhan.')}</p>
-          </div>
-          <button
-            onClick={onClose}
-            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'}`}
-            title={t('Close')}
-            aria-label={t('Close')}
-          >
-            <X className={phone ? 'w-5 h-5' : 'w-8 h-8'} />
-          </button>
-        </div>
+        <MenuHeader
+          i18n={i18n}
+          phone={!!phone}
+          title={t('Quran recitation')}
+          note={t('Choose a surah to start. It pauses by itself for the Adhan.')}
+          actions={!phone && startOrStop}
+          onClose={onClose}
+        />
+        {phone && startOrStop && <div className="shrink-0 mb-3">{startOrStop}</div>}
 
         {/* Reciter row */}
         <div className={`shrink-0 flex items-center ${phone ? 'gap-1.5 mb-3' : 'gap-3 mb-4'}`}>
@@ -1080,11 +1123,9 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
                   key={r.id}
                   onClick={() => chooseReciter(i)}
                   aria-pressed={selected}
-                  className={`shrink-0 font-semibold whitespace-nowrap cursor-pointer border ${
-                    phone ? 'px-3.5 py-2 rounded-xl text-xs' : 'px-6 py-4 rounded-3xl text-[24px]'
-                  } ${
-                    selected ? 'bg-amber-500 text-neutral-950 border-amber-400' : 'bg-white/5 hover:bg-white/15 text-white border-white/10'
-                  }`}
+                  className={`shrink-0 font-medium whitespace-nowrap cursor-pointer border ${
+                    phone ? 'px-3.5 py-2 rounded-xl text-xs' : 'px-6 py-4 rounded-2xl text-[22px]'
+                  } ${choice(selected)}`}
                 >
                   {i18n.isArabic ? r.nameAr : r.name}
                 </button>
@@ -1106,11 +1147,9 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
           <button
             onClick={() => player.updateSettings({ continuous: !settings.continuous })}
             aria-pressed={settings.continuous}
-            className={`flex items-center font-semibold cursor-pointer ${
+            className={`flex items-center border font-medium cursor-pointer ${
               phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px]'
-            } ${
-              settings.continuous ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-white/5 text-neutral-300 border border-white/10'
-            }`}
+            } ${toggle(settings.continuous)}`}
           >
             <Repeat className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
             <span>{t(settings.continuous ? 'Continue to the next surah' : 'Stop after this surah')}</span>
@@ -1126,12 +1165,12 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
                 onClick={() => player.updateSettings({ englishAfterVerse: !settings.englishAfterVerse })}
                 disabled={!available}
                 aria-pressed={on}
-                className={`flex items-center font-semibold ${
+                className={`flex items-center border font-medium ${
                   phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px] whitespace-nowrap'
                 } ${
                   !available
-                    ? 'bg-white/5 text-neutral-500 border border-white/5 opacity-60 cursor-not-allowed'
-                    : on ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer' : 'bg-white/5 text-neutral-300 border border-white/10 cursor-pointer'
+                    ? 'bg-white/5 text-neutral-500 border-white/5 opacity-60 cursor-not-allowed'
+                    : `${toggle(on)} cursor-pointer`
                 }`}
               >
                 <Languages className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
@@ -1142,78 +1181,26 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
           <button
             onClick={player.cycleSleepTimer}
             aria-pressed={player.sleepTimer !== 0}
-            className={`flex items-center font-semibold cursor-pointer ${
+            className={`flex items-center border font-medium cursor-pointer ${
               phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px]'
-            } ${
-              player.sleepTimer !== 0
-                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
-                : 'bg-white/5 text-neutral-300 border border-white/10'
-            }`}
+            } ${toggle(player.sleepTimer !== 0)}`}
           >
-            <Moon className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} strokeWidth={1.5} />
+            <Moon className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
             <span>
-              {t('Sleep Timer')}:{' '}
-              <span className="text-white">
+              {t('Sleep timer')}:{' '}
+              <span>
                 {player.sleepTimer === 0
                   ? t('Off')
                   : player.sleepTimer === 'surah'
-                    ? t('End of Surah')
+                    ? t('End of surah')
                     : t('{n} min', { n: player.sleepRemainingMin ?? player.sleepTimer })}
               </span>
             </span>
           </button>
-          {!player.active && saved && (
-            <button
-              onClick={() => {
-                player.resume();
-                onPlay();
-              }}
-              className={`flex items-center bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold cursor-pointer ${
-                phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px] whitespace-nowrap'
-              }`}
-            >
-              <Play className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
-              <span>
-                {hasVerseTimings(saved.reciter)
-                  ? t('Continue {surah} from verse {n}', {
-                      surah: i18n.isArabic ? SURAHS[saved.surah - 1].ar : SURAHS[saved.surah - 1].en,
-                      n: saved.verse
-                    })
-                  : t('Continue {surah} from {time}', {
-                      surah: i18n.isArabic ? SURAHS[saved.surah - 1].ar : SURAHS[saved.surah - 1].en,
-                      time: formatDuration(saved.time)
-                    })}
-              </span>
-            </button>
-          )}
-          {player.active && (
-            <button
-              onClick={onStop}
-              className={`flex items-center bg-rose-500/20 text-rose-200 border border-rose-500/40 font-semibold cursor-pointer ${
-                phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px]'
-              }`}
-            >
-              <Square className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
-              <span>{t('Stop')}</span>
-            </button>
-          )}
+          {!phone && searchBox}
         </div>
 
-        {/* Surah search (browsers & phones) */}
-        {!IN_ANDROID_APP && (
-          <div className={`shrink-0 relative ${phone ? 'mb-2.5' : 'mb-3.5'}`}>
-            <Search className={`pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-neutral-400 ${phone ? 'w-4 h-4' : 'w-5 h-5'}`} />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('Search surah by name or number…')}
-              className={`w-full bg-white/5 border border-white/15 text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-400 ${
-                phone ? 'ps-10 pe-3 py-2 rounded-xl text-sm' : 'ps-12 pe-4 py-2.5 rounded-2xl text-[20px]'
-              }`}
-            />
-          </div>
-        )}
+        {phone && searchBox}
 
         {/* Frequent Surahs quick-jump & Surah range tabs */}
         <div className={`shrink-0 flex flex-wrap items-center justify-between gap-2 ${phone ? 'mb-2.5' : 'mb-4'}`}>
@@ -1229,16 +1216,15 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
                   key={n}
                   disabled={!available}
                   onClick={() => startSurah(n)}
-                  className={`shrink-0 border font-semibold whitespace-nowrap ${
+                  className={`shrink-0 border font-medium whitespace-nowrap ${
                     phone ? 'px-2.5 py-1.5 rounded-lg text-xs' : 'px-4 py-2 rounded-xl text-[20px]'
                   } ${
                     !available
                       ? 'bg-white/5 text-neutral-500 border-white/5 opacity-40 cursor-not-allowed'
-                      : 'bg-amber-500/10 hover:bg-amber-500/25 text-amber-200 border-amber-500/30 cursor-pointer'
+                      : 'bg-white/5 hover:bg-white/10 text-white border-white/10 cursor-pointer'
                   }`}
                 >
-                  <span className="font-arabic">{s.ar}</span>
-                  {!i18n.isArabic && <span className="ms-1.5 text-neutral-300 font-normal">{s.en}</span>}
+                  {i18n.isArabic ? <span className="font-arabic">{s.ar}</span> : s.en}
                 </button>
               );
             })}
@@ -1254,11 +1240,9 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
                     surahListRef.current?.scrollTo({ top: 0 });
                   }}
                   aria-pressed={active}
-                  className={`border font-semibold whitespace-nowrap cursor-pointer ${
+                  className={`border font-medium whitespace-nowrap cursor-pointer ${
                     phone ? 'px-2.5 py-1.5 rounded-lg text-[11px]' : 'px-4 py-2 rounded-xl text-[18px]'
-                  } ${
-                    active ? 'bg-amber-500 text-neutral-950 border-amber-400' : 'bg-white/5 hover:bg-white/15 text-neutral-300 border-white/10'
-                  }`}
+                  } ${toggle(active)}`}
                 >
                   {r.id === 'all' ? t('All') : r.label}
                 </button>
@@ -1271,7 +1255,7 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
           <div
             ref={surahListRef}
             data-tv-center-focus
-            className={`flex-1 grid overflow-y-auto ${phone ? 'grid-cols-2 gap-2 p-0.5' : 'grid-cols-6 gap-3 p-2'}`}
+            className={`flex-1 grid overflow-y-auto ${phone ? 'grid-cols-2 gap-2 p-0.5' : 'grid-cols-[repeat(auto-fill,minmax(202px,1fr))] gap-3 p-2'}`}
           >
             {visibleSurahs.length === 0 ? (
               <div className={`col-span-full text-center text-neutral-400 py-8 ${phone ? 'text-sm' : 'text-[24px]'}`}>
@@ -1292,13 +1276,13 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
                   } ${
                     !available
                       ? 'bg-white/5 text-neutral-500 border-white/5 opacity-40 cursor-not-allowed'
-                      : selected ? 'bg-amber-500 text-neutral-950 border-amber-400 cursor-pointer' : 'bg-white/5 hover:bg-white/15 text-white border-white/10 cursor-pointer'
+                      : selected ? `${choice(true)} cursor-pointer` : 'bg-white/5 hover:bg-white/10 text-white border-white/10 cursor-pointer'
                   }`}
                 >
-                  <span className={`shrink-0 font-mono font-bold ${phone ? 'w-7 text-xs' : 'w-11 text-[20px]'} ${selected ? 'text-neutral-900' : 'text-amber-400'}`}>{s.n}</span>
+                  <span className={`shrink-0 tabular-nums ${phone ? 'w-7 text-xs' : 'w-9 text-[20px]'} ${selected ? 'text-amber-300' : 'text-neutral-400'}`}>{s.n}</span>
                   <span className="min-w-0">
                     <span className={`block font-arabic leading-tight ${phone ? 'text-lg' : 'text-[26px]'}`}>{s.ar}</span>
-                    {!i18n.isArabic && <span className={`block truncate ${phone ? 'text-xs' : 'text-[16px]'} ${selected ? 'text-neutral-800' : 'text-neutral-400'}`}>{s.en}</span>}
+                    {!i18n.isArabic && <span className={`block truncate ${phone ? 'text-xs' : 'text-[16px]'} ${selected ? 'text-neutral-300' : 'text-neutral-400'}`}>{s.en}</span>}
                   </span>
                 </button>
               );

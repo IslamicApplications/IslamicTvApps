@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, MoonStar, RotateCcw, Sun, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, MoonStar, RotateCcw, Sun } from 'lucide-react';
 import { I18n } from '../../i18n';
 import { AdhkarPeriod, EVENING_ADHKAR, MORNING_ADHKAR } from '../../utils/adhkar';
+import { BeadString } from '../Tasbih';
+import { MenuHeader } from './MenuHeader';
+import { toggle } from './menuStyles';
 
 interface AdhkarDialogProps {
   i18n: I18n;
@@ -50,6 +53,24 @@ export const AdhkarDialog: React.FC<AdhkarDialogProps> = ({ i18n, initialPeriod,
     setIndex(0);
   };
 
+  const periodTabs = (
+    <div className={`flex gap-1 p-1 rounded-2xl bg-white/5 border border-white/10 ${phone ? 'w-full' : ''}`}>
+      {([['morning', Sun, 'Morning Adhkar'], ['evening', MoonStar, 'Evening Adhkar']] as const).map(([value, Icon, label]) => (
+        <button
+          key={value}
+          onClick={() => switchPeriod(value)}
+          aria-pressed={period === value}
+          className={`inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-xl cursor-pointer transition-colors duration-150 ${
+            phone ? 'flex-1 px-2 py-2 min-h-[40px] text-xs' : 'px-5 py-3 text-[20px]'
+          } ${period === value ? 'bg-white/15 text-white' : 'text-neutral-400 hover:bg-white/10'}`}
+        >
+          <Icon className={phone ? 'w-4 h-4' : 'w-5 h-5'} />
+          <span>{t(label)}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div
       role="dialog"
@@ -63,67 +84,24 @@ export const AdhkarDialog: React.FC<AdhkarDialogProps> = ({ i18n, initialPeriod,
           phone ? 'max-w-lg rounded-2xl p-4' : 'max-w-[1380px] rounded-[24px] p-10'
         }`}
       >
-        {/* Header */}
-        <div className={`shrink-0 flex items-start justify-between gap-3 border-b border-white/10 ${phone ? 'pb-3 mb-3' : 'pb-5 mb-5'}`}>
-          <div className="space-y-2.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <h3 className={`font-serif font-bold text-white leading-tight ${phone ? 'text-2xl' : 'text-[44px]'}`}>
-                {t('Morning & Evening Adhkar')}
-              </h3>
-              <div className={`inline-flex rounded-2xl bg-white/5 border border-white/10 p-1 ${phone ? 'gap-1' : 'gap-1.5'}`}>
-                <button
-                  onClick={() => switchPeriod('morning')}
-                  aria-pressed={period === 'morning'}
-                  className={`inline-flex items-center gap-2 font-semibold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
-                    phone ? 'px-3 py-1.5 rounded-xl text-xs' : 'px-5 py-2.5 rounded-xl text-[20px]'
-                  } ${
-                    period === 'morning' ? 'bg-amber-500 text-neutral-950' : 'text-neutral-300 hover:bg-white/10'
-                  }`}
-                >
-                  <Sun className={phone ? 'w-3.5 h-3.5' : 'w-5 h-5'} strokeWidth={1.5} />
-                  <span>{t('Morning Adhkar')}</span>
-                </button>
-                <button
-                  onClick={() => switchPeriod('evening')}
-                  aria-pressed={period === 'evening'}
-                  className={`inline-flex items-center gap-2 font-semibold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
-                    phone ? 'px-3 py-1.5 rounded-xl text-xs' : 'px-5 py-2.5 rounded-xl text-[20px]'
-                  } ${
-                    period === 'evening' ? 'bg-amber-500 text-neutral-950' : 'text-neutral-300 hover:bg-white/10'
-                  }`}
-                >
-                  <MoonStar className={phone ? 'w-3.5 h-3.5' : 'w-5 h-5'} strokeWidth={1.5} />
-                  <span>{t('Evening Adhkar')}</span>
-                </button>
-              </div>
-            </div>
-            <div className={`text-neutral-400 flex items-center gap-3 ${phone ? 'text-xs' : 'text-[20px]'}`}>
-              <span>{t('{done} of {total} completed', { done: completedItems, total: items.length })}</span>
-              <span className="text-neutral-600">·</span>
-              <span className="text-amber-300 font-medium">{i18n.isArabic ? item.titleAr : item.titleEn}</span>
-            </div>
-          </div>
+        <MenuHeader
+          i18n={i18n}
+          phone={phone}
+          title={t('Morning & evening Adhkar')}
+          actions={!phone && periodTabs}
+          onClose={onClose}
+        />
+        {phone && <div className="shrink-0 mb-3">{periodTabs}</div>}
 
-          <button
-            onClick={onClose}
-            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'}`}
-            title={t('Close')}
-            aria-label={t('Close')}
-          >
-            <X className={phone ? 'w-5 h-5' : 'w-8 h-8'} />
-          </button>
-        </div>
-
-        {/* Progress hairline */}
-        <div className="shrink-0 h-1 rounded-full bg-white/10 overflow-hidden mb-5">
-          <div
-            className="h-full w-full bg-emerald-400 origin-left rtl:origin-right transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{ transform: `scaleX(${completedItems / items.length})` }}
-          />
+        {/* Prayer beads: one for each dhikr, gold once it is counted */}
+        <div className={`shrink-0 flex items-center justify-center text-neutral-400 ${phone ? 'gap-3 text-xs' : 'gap-6 text-[20px]'}`}>
+          <BeadString total={items.length} counted={(i) => (counts[items[i].id] ?? 0) >= items[i].repeat} current={index} phone={phone} />
+          <span className="tabular-nums whitespace-nowrap">{t('{done} of {total} completed', { done: completedItems, total: items.length })}</span>
         </div>
 
         {/* Dhikr card — scripture stays still */}
         <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col justify-center text-center ${phone ? 'py-2 gap-4' : 'px-8 py-4 gap-6'}`}>
+          <div className={`font-medium text-amber-300 ${phone ? 'text-sm' : 'text-[24px]'}`}>{i18n.isArabic ? item.titleAr : item.titleEn}</div>
           <p
             dir="rtl"
             lang="ar"
@@ -146,7 +124,7 @@ export const AdhkarDialog: React.FC<AdhkarDialogProps> = ({ i18n, initialPeriod,
             </p>
           )}
 
-          <div className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[19px]'}`}>
+          <div className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[20px]'}`}>
             {i18n.isArabic ? item.sourceAr : item.sourceEn}
           </div>
         </div>
@@ -157,7 +135,7 @@ export const AdhkarDialog: React.FC<AdhkarDialogProps> = ({ i18n, initialPeriod,
             <button
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
               disabled={index === 0}
-              className={`border font-semibold cursor-pointer transition-colors duration-150 ${
+              className={`border font-medium cursor-pointer transition-colors duration-150 ${
                 phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'
               } ${
                 index === 0
@@ -175,7 +153,7 @@ export const AdhkarDialog: React.FC<AdhkarDialogProps> = ({ i18n, initialPeriod,
             <button
               onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
               disabled={index >= items.length - 1}
-              className={`border font-semibold cursor-pointer transition-colors duration-150 ${
+              className={`border font-medium cursor-pointer transition-colors duration-150 ${
                 phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'
               } ${
                 index >= items.length - 1
@@ -189,7 +167,7 @@ export const AdhkarDialog: React.FC<AdhkarDialogProps> = ({ i18n, initialPeriod,
             </button>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className={`flex items-center gap-3 ${phone ? 'w-full' : ''}`}>
             <button
               onClick={resetAll}
               className={`inline-flex items-center gap-2 bg-white/8 hover:bg-white/16 border border-white/10 text-neutral-300 font-medium cursor-pointer transition-colors duration-150 ${
@@ -197,20 +175,16 @@ export const AdhkarDialog: React.FC<AdhkarDialogProps> = ({ i18n, initialPeriod,
               }`}
               title={t('Reset counter')}
             >
-              <RotateCcw className={phone ? 'w-4 h-4' : 'w-5 h-5'} strokeWidth={1.5} />
+              <RotateCcw className={phone ? 'w-4 h-4' : 'w-5 h-5'} />
               <span>{t('Reset')}</span>
             </button>
 
             <button
               ref={countBtnRef}
               onClick={incrementCount}
-              className={`inline-flex items-center gap-2.5 font-semibold cursor-pointer transition-colors duration-150 ${
-                phone ? 'px-5 py-2.5 rounded-xl text-sm min-w-[140px] justify-center' : 'px-8 py-4 rounded-2xl text-[24px] min-w-[230px] justify-center'
-              } ${
-                isItemDone
-                  ? 'bg-emerald-500/20 border border-emerald-400 text-emerald-200'
-                  : 'bg-amber-500 hover:bg-amber-400 text-neutral-950'
-              }`}
+              className={`inline-flex items-center gap-2.5 font-medium cursor-pointer transition-colors duration-150 ${
+                phone ? 'flex-1 px-5 py-2.5 rounded-xl text-sm justify-center' : 'px-8 py-4 rounded-2xl text-[24px] min-w-[230px] justify-center'
+              } border ${isItemDone ? toggle(true) : 'bg-accent hover:bg-accent-hover border-transparent text-neutral-950'}`}
             >
               {isItemDone ? (
                 <>

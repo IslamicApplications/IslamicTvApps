@@ -145,9 +145,9 @@ const COLLECTIONS_AR: Record<string, string> = {
   'sunnah.com': 'sunnah.com'
 };
 
-/** "04:24 AM" -> "04:24 ص" */
+/** "04:24 AM" -> "04:24 ص". In English always "1:30 PM", also where a mosque wrote "1:30pm". */
 export function formatTime(language: Language, time: string): string {
-  if (language !== 'ar') return time;
+  if (language !== 'ar') return time.replace(/(\d)\s*([ap]m)\b/gi, (_, digit: string, period: string) => `${digit} ${period.toUpperCase()}`);
   return time.replace(/\s?AM\b/gi, ' ص').replace(/\s?PM\b/gi, ' م');
 }
 

@@ -142,13 +142,13 @@ export const SunPathView = forwardRef<SunPathHandle, SunPathViewProps>(
             <div data-sun-time className={`font-sans tabular-nums font-medium leading-none ${phone ? 'text-xl' : 'text-[46px]'}`}>
               {i18n.time(reading.time)}
             </div>
-            <div className={`text-[#e8ecf4] ${phone ? 'text-[11px] mt-1' : 'text-[21px] mt-3'}`}>
+            <div className={`text-[#e8ecf4] ${phone ? 'text-[11px] mt-1' : 'text-[20px] mt-3'}`}>
               {reading.degrees >= 0
                 ? t('Sun {deg}° above the horizon', { deg: reading.degrees })
                 : t('Sun {deg}° below the horizon', { deg: -reading.degrees })}
             </div>
             {reading.shadow && (
-              <div className={`text-[#e8ecf4] ${phone ? 'text-[11px]' : 'text-[21px] mt-1'}`}>{t('Shadow {n} × height', { n: reading.shadow })}</div>
+              <div className={`text-[#e8ecf4] ${phone ? 'text-[11px]' : 'text-[20px] mt-1'}`}>{t('Shadow {n} × height', { n: reading.shadow })}</div>
             )}
           </div>
         )}

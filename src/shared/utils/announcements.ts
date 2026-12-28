@@ -21,8 +21,8 @@ export interface Announcement {
 
 /** English text = translation key */
 export const KIND_LABELS: Record<AnnouncementKind, string> = {
-  janazah: 'Janazah Prayer',
-  eid: 'Eid Prayer',
+  janazah: 'Janazah prayer',
+  eid: 'Eid prayer',
   class: 'Class',
   notice: 'Notice'
 };

@@ -27,11 +27,11 @@ export const AnnouncementStrip: React.FC<AnnouncementStripProps> = ({ i18n, anno
   return (
     <section
       aria-label={t('Announcements')}
-      className="tv-surface-card relative z-20 shrink-0 mt-4 px-8 py-3 rounded-2xl bg-[var(--tv-strip)] border border-amber-400/40 flex items-center gap-5 text-[28px] leading-snug"
+      className="tv-surface-card relative z-20 shrink-0 mt-4 px-8 py-3 rounded-2xl bg-[var(--tv-strip)] border border-accent/40 flex items-center gap-5 text-[28px] leading-snug"
     >
-      <Megaphone className="w-8 h-8 shrink-0 text-amber-300 rtl:-scale-x-100" strokeWidth={1.5} />
+      <Megaphone className="w-8 h-8 shrink-0 text-amber-300 rtl:-scale-x-100" />
       <span className="shrink-0 font-medium text-amber-300 whitespace-nowrap">{t(KIND_LABELS[a.kind])}</span>
-      <span className={`flex-1 min-w-0 text-white line-clamp-2 ${a.text.length > 70 ? 'text-[23px]' : ''}`}>
+      <span className={`flex-1 min-w-0 text-white line-clamp-2 ${a.text.length > 70 ? 'text-[24px]' : ''}`}>
         {a.text && <bdi>{a.text}</bdi>}
         {a.text && a.after && <span className="text-neutral-500"> · </span>}
         {a.after && <span className="font-medium">{afterLabel(i18n, a.after, isFriday)}</span>}

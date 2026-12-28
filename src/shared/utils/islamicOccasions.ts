@@ -41,10 +41,10 @@ export function getIslamicOccasion(
   // Days of Tashreeq (11-13 Dhul-Hijjah) and Eid days are not fasting days
   const isTashreeq = month === 'Dhuʻl-Hijjah' && day >= 11 && day <= 13;
   if (month !== 'Ramadan' && !isTashreeq && day >= 13 && day <= 15) {
-    return { id: 'white-days', label: 'Ayyam al-Beed (White Days)', tone: 'sky' };
+    return { id: 'white-days', label: 'Ayyam al-Beed (white days)', tone: 'sky' };
   }
   if (month !== 'Ramadan' && !isTashreeq && (weekday === 1 || weekday === 4)) {
-    return { id: 'sunnah-fast', label: 'Sunnah Fasting (Mon/Thu)', tone: 'emerald' };
+    return { id: 'sunnah-fast', label: 'Sunnah fasting (Mon/Thu)', tone: 'emerald' };
   }
   return null;
 }

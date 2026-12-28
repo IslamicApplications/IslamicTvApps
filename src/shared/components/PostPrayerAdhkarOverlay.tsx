@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BeadString } from './Tasbih';
 import { PrayerTimesResult } from '../utils/prayerTimes';
 import { IqamaPrayer } from '../utils/awqat';
 import { I18n } from '../i18n';
@@ -143,8 +144,8 @@ export const PostPrayerAdhkarOverlay: React.FC<PostPrayerAdhkarOverlayProps> = (
       )}
 
       <div className="relative z-10 flex flex-wrap items-center justify-center gap-3">
-        <span className={`text-emerald-300 font-medium ${phone ? 'text-sm' : 'text-[24px]'}`}>
-          {t('Adhkar after Prayer')} · {i18n.prayer(phase.prayer)}
+        <span className={`text-neutral-300 font-medium ${phone ? 'text-sm' : 'text-[24px]'}`}>
+          {t('Adhkar after prayer')} · {i18n.prayer(phase.prayer)}
         </span>
         <span className="text-neutral-500">·</span>
         <span className={`text-amber-300 font-medium ${phone ? 'text-sm' : 'text-[22px]'}`}>
@@ -175,21 +176,8 @@ export const PostPrayerAdhkarOverlay: React.FC<PostPrayerAdhkarOverlayProps> = (
         <div className={`text-neutral-400 font-normal ${phone ? 'text-xs' : 'text-[20px]'}`}>{item.source}</div>
       </div>
 
-      <div className="relative z-10 flex items-center gap-2" aria-hidden="true">
-        {POST_PRAYER_ADHKAR.map((d, i) => (
-          <span
-            key={d.id}
-            className={`rounded-full transition-colors duration-200 ${
-              i === index
-                ? phone
-                  ? 'w-5 h-1.5 bg-amber-400'
-                  : 'w-8 h-2 bg-amber-400'
-                : phone
-                  ? 'w-1.5 h-1.5 bg-white/20'
-                  : 'w-2 h-2 bg-white/20'
-            }`}
-          />
-        ))}
+      <div className="relative z-10">
+        <BeadString total={POST_PRAYER_ADHKAR.length} counted={(i) => i < index} current={index} phone={phone} />
       </div>
 
       <div className={`relative z-10 text-neutral-500 ${phone ? 'text-xs' : 'text-[20px]'}`}>

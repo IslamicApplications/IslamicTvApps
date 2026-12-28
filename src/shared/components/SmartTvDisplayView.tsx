@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 're
 import { Hadith } from '../types/hadith';
 import dailyPoolData from '../data/daily_pool.json';
 import { loadArabicText, loadDailyHadithOrBundled, loadRandomHadith, loadRandomTopicHadith, loadTopics, HadithTopic, describeHadith } from '../utils/hadithLibrary';
+import { TasbihIcon } from './Tasbih';
 import { GradeBadge } from './GradeBadge';
 import { PrayerPhaseOverlay, getPrayerPhase, quranMayContinue, shouldPlayIqamah } from './PrayerPhaseOverlay';
 import { PostPrayerAdhkarOverlay, getPostPrayerAdhkarPhase } from './PostPrayerAdhkarOverlay';
@@ -96,7 +97,6 @@ import {
   Share2,
   Check,
   Clock,
-  Sparkles,
   Orbit,
   Megaphone,
   CloudAlert
@@ -405,7 +405,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
       `${i18n.prayer('Maghrib')}: ${i18n.time(stripLeadingHourZero(prayerData.maghrib))}`,
       `${i18n.prayer('Isha')}: ${i18n.time(stripLeadingHourZero(prayerData.isha))}`
     ];
-    const res = await shareOrCopyText(t('Daily Prayer Schedule'), lines.join('\n'));
+    const res = await shareOrCopyText(t('Daily prayer schedule'), lines.join('\n'));
     if (res !== 'failed') {
       setSharedKind('schedule');
       setTimeout(() => setSharedKind((k) => (k === 'schedule' ? null : k)), 2000);
@@ -892,7 +892,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
               </span>
             </div>
             <div className="text-[22px] text-neutral-300 flex items-center gap-2 mt-1 min-w-0">
-              <Building2 className="w-5 h-5 shrink-0 text-neutral-400" strokeWidth={1.5} />
+              <Building2 className="w-5 h-5 shrink-0 text-neutral-400" />
               <span className="truncate">
                 <bdi className="font-medium text-amber-200">{mosqueDisplayName(selectedMosque, i18n.isArabic)}</bdi>
                 <span className="text-neutral-500"> · </span>
@@ -910,12 +910,12 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             {i18n.date(mosqueDay, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
           </div>
           {timesNote ? (
-            <div data-sync-note className="mt-1 inline-flex items-center gap-2 text-[19px] font-medium text-amber-200 whitespace-nowrap">
-              <CloudAlert className="w-5 h-5 shrink-0" strokeWidth={1.5} />
+            <div data-sync-note className="mt-1 inline-flex items-center gap-2 text-[18px] font-medium text-amber-200 whitespace-nowrap">
+              <CloudAlert className="w-5 h-5 shrink-0" />
               <span>{timesNote}</span>
             </div>
           ) : occasion && (
-            <div className="mt-1 inline-flex items-center gap-2 text-[17px] font-medium text-amber-300/90 whitespace-nowrap">
+            <div className="mt-1 inline-flex items-center gap-2 text-[18px] font-medium text-amber-300/90 whitespace-nowrap">
               <span aria-hidden="true">✦</span>
               <span>{t(occasion.label, occasion.vars)}</span>
             </div>
@@ -928,7 +928,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             {i18n.isArabic && <span className="text-[36px] text-neutral-400 font-normal">{i18n.time(currentPeriod).trim()}</span>}
             <span>
               {currentTimeStr}
-              <span className="text-[30px] text-amber-400/80 font-normal">:{currentSecondsStr}</span>
+              <span className="text-[30px] text-amber-300/80 font-normal">:{currentSecondsStr}</span>
             </span>
             {!i18n.isArabic && <span className="text-[36px] text-neutral-400 font-normal">{currentPeriod}</span>}
           </div>
@@ -944,7 +944,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
           <div className={`tv-surface-card shrink-0 px-12 ${compact ? 'py-4' : 'py-8'} rounded-[24px] bg-[var(--tv-hero-mid)] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] relative overflow-hidden flex items-center justify-between gap-10`}>
             <IslamicPattern opacity={8} />
             <div className="relative z-10 min-w-0">
-              <div className="text-[24px] text-amber-300 font-medium">{t('Next Prayer')}</div>
+              <div className="text-[24px] text-amber-300 font-medium">{t('Next prayer')}</div>
               <h3 className={`font-serif leading-[1.08] font-medium text-white ${compact ? 'text-[64px]' : 'text-[88px] mt-1'}`}>
                 {i18n.prayer(prayerData.isFriday && prayerData.nextPrayer.name === 'Dhuhr' ? "Jumu'ah" : prayerData.nextPrayer.name)}
               </h3>
@@ -975,7 +975,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
 
             <div aria-hidden="true" className="absolute bottom-0 inset-x-0 h-[4px] bg-white/10 overflow-hidden">
               <div
-                className="h-full w-full bg-amber-400/80 origin-left rtl:origin-right transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="h-full w-full bg-accent/80 origin-left rtl:origin-right transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{ transform: `scaleX(${intervalProgress})` }}
               />
             </div>
@@ -992,7 +992,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                   data-prayer-card
                   className={`tv-surface-card min-h-0 px-8 ${compact ? 'py-3' : 'py-6'} rounded-2xl border transition-colors duration-200 flex flex-col justify-between ${
                     isNext
-                      ? 'bg-[var(--tv-next-mid)] border-amber-400/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      ? 'bg-[var(--tv-next-mid)] border-accent/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                       : isCurrent
                       ? 'bg-[var(--tv-card)] border-emerald-500/35'
                       : 'bg-[var(--tv-card)] border-white/10'
@@ -1009,7 +1009,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                       </span>
                     </div>
                     {isNext && (
-                      <span className="shrink-0 text-[18px] px-3 py-1 rounded-md bg-amber-400 text-neutral-950 font-semibold">
+                      <span className="shrink-0 text-[18px] px-3 py-1 rounded-md bg-accent text-neutral-950 font-medium">
                         {t('Next')}
                       </span>
                     )}
@@ -1046,7 +1046,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
 
           <div className="tv-surface-card shrink-0 px-8 py-4 rounded-2xl bg-[var(--tv-strip)] border border-white/10 flex items-center justify-between gap-6 text-[22px] text-neutral-300">
             <div className="flex items-center gap-3 min-w-0">
-              <Calendar className="w-6 h-6 shrink-0 text-neutral-400" strokeWidth={1.5} />
+              <Calendar className="w-6 h-6 shrink-0 text-neutral-400" />
               <span className="truncate">
                 {t("Jumu'ah")} <span className="text-white font-medium font-sans tabular-nums">{showTime(prayerData.jumuah)}</span>
               </span>
@@ -1055,33 +1055,33 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
               {prayerData.isFriday && (
                 <button
                   onClick={playSurahAlKahf}
-                  className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-[20px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
+                  className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-white/8 hover:bg-white/16 border border-white/10 text-neutral-200 text-[20px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
                 >
-                  <BookOpen className="w-5 h-5" strokeWidth={1.5} />
+                  <BookOpen className="w-5 h-5" />
                   <span>{t('Surah Al-Kahf')}</span>
                 </button>
               )}
               <button
                 onClick={() => openDialogOf('adhkar')}
-                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-white/8 hover:bg-white/16 border border-white/10 text-amber-200 text-[20px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-white/8 hover:bg-white/16 border border-white/10 text-neutral-200 text-[20px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
               >
-                <Sparkles className="w-5 h-5" strokeWidth={1.5} />
+                <TasbihIcon className="w-5 h-5" />
                 <span>{t(adhkarWindow === 'evening' ? 'Evening Adhkar' : 'Morning Adhkar')}</span>
               </button>
               <button
                 onClick={() => openDialogOf('sunpath')}
                 className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-xl bg-white/8 hover:bg-white/16 border border-white/10 text-neutral-200 text-[20px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
-                title={t('Sun Path [P]')}
+                title={t('Sun path [P]')}
               >
-                <Orbit className="w-5 h-5 text-amber-300" strokeWidth={1.5} />
-                <span>{t('Sun Path')}</span>
+                <Orbit className="w-5 h-5 text-neutral-400" />
+                <span>{t('Sun path')}</span>
               </button>
               <button
                 onClick={() => openDialogOf('qibla')}
                 className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-xl bg-white/8 hover:bg-white/16 border border-white/10 text-neutral-200 text-[20px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
-                title={t('Qibla Direction')}
+                title={t('Qibla direction')}
               >
-                <Compass className="w-5 h-5 text-amber-300" strokeWidth={1.5} />
+                <Compass className="w-5 h-5 text-neutral-400" />
                 <span>
                   {t('Qibla')}{' '}
                   <span className="text-white">
@@ -1102,20 +1102,20 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             <QuranNowPlaying player={quran} i18n={i18n} showTranslation={hadithLanguage === 'en'} onChoose={() => openDialogOf('quran')} />
           )}
 
-          <div className={`relative z-10 shrink-0 flex items-center justify-between gap-6 ${quran.active ? 'invisible' : ''}`}>
+          <div className={`@container relative z-10 shrink-0 flex items-center justify-between gap-6 ${quran.active ? 'invisible' : ''}`}>
             <div className="flex items-center gap-3 min-w-0">
               {sunSlide ? (
-                <Orbit className="w-6 h-6 shrink-0 text-amber-300" strokeWidth={1.5} />
+                <Orbit className="w-6 h-6 shrink-0 text-amber-300" />
               ) : (
-                <BookOpenText className="w-6 h-6 shrink-0 text-amber-300" strokeWidth={1.5} />
+                <BookOpenText className="w-6 h-6 shrink-0 text-amber-300" />
               )}
               <span className="text-[22px] font-medium text-amber-300 truncate">
-                {sunSlide ? t('Sun Path') : activeHadith ? i18n.collection(activeHadith.collection) : 'sunnah.com'}
+                {sunSlide ? t('Sun path') : activeHadith ? i18n.collection(activeHadith.collection) : 'sunnah.com'}
               </span>
               {isDailyHadith && !sunSlide && (
                 <>
-                  <span className="text-neutral-500">·</span>
-                  <span className="text-[20px] text-neutral-400 whitespace-nowrap">{t('Hadith of the Day')}</span>
+                  <span className="text-neutral-500 @max-[760px]:hidden">·</span>
+                  <span className="text-[20px] text-neutral-400 whitespace-nowrap shrink-0 @max-[760px]:hidden">{t('Hadith of the day')}</span>
                 </>
               )}
             </div>
@@ -1140,11 +1140,11 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                   aria-label={t(isCurrentHadithSaved ? 'Remove from saved Hadiths' : 'Save Hadith')}
                   className={`tv-footer-pill p-3 rounded-xl transition-colors duration-150 cursor-pointer ${
                     isCurrentHadithSaved
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                      ? 'bg-white/20 text-white border border-white/25'
                       : 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
                   }`}
                 >
-                  <Bookmark className={`w-6 h-6 ${isCurrentHadithSaved ? 'fill-amber-300' : ''}`} strokeWidth={1.5} />
+                  <Bookmark className={`w-6 h-6 ${isCurrentHadithSaved ? 'fill-current' : ''}`} />
                 </button>
               )}
               {!IN_ANDROID_APP && activeHadith && !sunSlide && (
@@ -1154,7 +1154,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                   aria-label={t('Share Hadith')}
                   className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
                 >
-                  {sharedKind === 'hadith' ? <Check className="w-6 h-6 text-emerald-300" strokeWidth={1.5} /> : <Share2 className="w-6 h-6" strokeWidth={1.5} />}
+                  {sharedKind === 'hadith' ? <Check className="w-6 h-6 text-white" /> : <Share2 className="w-6 h-6" />}
                 </button>
               )}
               <button
@@ -1163,7 +1163,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                 aria-label={t('Previous Hadith')}
                 className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
               >
-                <ChevronLeft className="w-6 h-6 rtl:rotate-180" strokeWidth={1.5} />
+                <ChevronLeft className="w-6 h-6 rtl:rotate-180" />
               </button>
               <button
                 onClick={showNextHadith}
@@ -1171,7 +1171,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                 aria-label={t('Next Hadith')}
                 className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
               >
-                <ChevronRight className="w-6 h-6 rtl:rotate-180" strokeWidth={1.5} />
+                <ChevronRight className="w-6 h-6 rtl:rotate-180" />
               </button>
             </div>
           </div>
@@ -1189,8 +1189,8 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                     {shownHadith.narrator}
                   </div>
                   <div aria-hidden="true" className="flex items-center gap-4 my-4 opacity-45">
-                    <span className="h-px w-16 bg-amber-400/70" />
-                    <span className="text-amber-400 text-[14px] leading-none">✦</span>
+                    <span className="h-px w-16 bg-accent/70" />
+                    <span className="text-amber-300 text-[14px] leading-none">✦</span>
                     <span className="h-px flex-1 bg-white/15" />
                   </div>
                 </>
@@ -1202,7 +1202,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                 className={`${shownHadith?.isArabic ? 'font-arabic leading-[1.7]' : 'font-serif leading-[1.45]'} text-[52px] text-neutral-100`}
               >
                 {!shownHadith
-                  ? t('Loading the Hadith of the Day…')
+                  ? t('Loading the Hadith of the day…')
                   : shownHadith.isArabic
                     ? (showExcerpt ? shownHadith.excerpt : shownHadith.text)
                     : /^\s*["“‘']/.test(shownHadith.text)
@@ -1226,15 +1226,15 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             </div>
 
             {prayerData.isRamadan && (
-              <div className="shrink-0 flex items-center gap-3 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[20px] whitespace-nowrap">
-                <Utensils className="w-5 h-5 text-emerald-300" strokeWidth={1.5} />
-                {prayerData.ramadanDay && <span className="text-emerald-300 font-medium">{t('Ramadan {n}', { n: prayerData.ramadanDay })} ·</span>}
+              <div className="shrink-0 flex items-center gap-3 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-[20px] whitespace-nowrap">
+                <Utensils className="w-5 h-5 text-neutral-400" />
+                {prayerData.ramadanDay && <span className="text-white font-medium">{t('Ramadan {n}', { n: prayerData.ramadanDay })} ·</span>}
                 <span className="text-neutral-300">
                   {prayerData.nextFastingEvent.type === 'Iftar'
                     ? t('Iftar {time}', { time: showTime(prayerData.maghrib) })
                     : t('Suhoor ends {time}', { time: showTime(prayerData.nextFastingEvent.time) })}
                 </span>
-                <span className="text-emerald-300 font-medium font-sans tabular-nums">
+                <span className="text-white font-medium font-sans tabular-nums">
                   ({i18n.duration(prayerData.nextFastingEvent.remainingFormatted)})
                 </span>
               </div>
@@ -1257,7 +1257,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             <div aria-hidden="true" className="absolute bottom-0 inset-x-0 h-[3px] bg-white/5 overflow-hidden">
               <div
                 key={`${activeHadith.id}-${currentSlideDurationMs}`}
-                className="hadith-progress-bar h-full w-full bg-amber-400/45"
+                className="hadith-progress-bar h-full w-full bg-accent/45"
                 style={{ animationDuration: `${currentSlideDurationMs}ms` }}
               />
             </div>
@@ -1270,7 +1270,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             <IslamicPattern opacity={8} />
             <div className="relative z-10 min-w-0">
               <div className="text-[20px] text-amber-300 font-medium">
-                {t('Next Prayer')}
+                {t('Next prayer')}
               </div>
               <h3 className={`font-serif font-medium text-white ${compact ? 'text-[52px] leading-[1.1]' : 'text-[64px] leading-[1.15] mt-1'}`}>
                 {i18n.prayer(prayerData.isFriday && prayerData.nextPrayer.name === 'Dhuhr' ? "Jumu'ah" : prayerData.nextPrayer.name)}
@@ -1305,7 +1305,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             {/* Elapsed-time hairline using GPU scaleX (fills right-to-left in Arabic RTL) */}
             <div aria-hidden="true" className="absolute bottom-0 inset-x-0 h-[3px] bg-white/10 overflow-hidden">
               <div
-                className="h-full w-full bg-amber-400/80 origin-left rtl:origin-right transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="h-full w-full bg-accent/80 origin-left rtl:origin-right transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{ transform: `scaleX(${intervalProgress})` }}
               />
             </div>
@@ -1322,7 +1322,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                   data-prayer-card
                   className={`tv-surface-card min-h-0 px-6 ${compact ? 'py-1.5' : 'py-4'} rounded-2xl border transition-colors duration-200 flex flex-col justify-center ${
                     isNext
-                      ? 'bg-[var(--tv-next-mid)] border-amber-400/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      ? 'bg-[var(--tv-next-mid)] border-accent/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                       : isCurrent
                       ? 'bg-[var(--tv-card)] border-emerald-500/35'
                       : 'bg-[var(--tv-card)] border-white/10'
@@ -1339,12 +1339,12 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                       </span>
                     </div>
                     {isNext && (
-                      <span className="shrink-0 text-[15px] px-2.5 py-0.5 rounded-md bg-amber-400 text-neutral-950 font-semibold">
+                      <span className="shrink-0 text-[16px] px-2.5 py-0.5 rounded-md bg-accent text-neutral-950 font-medium">
                         {t('Next')}
                       </span>
                     )}
                     {isCurrent && (
-                      <span className="shrink-0 inline-flex items-center gap-1.5 text-[15px] text-emerald-300 font-medium">
+                      <span className="shrink-0 inline-flex items-center gap-1.5 text-[16px] text-emerald-300 font-medium">
                         <span className="w-2 h-2 rounded-full bg-emerald-400" />
                         {t('Now')}
                       </span>
@@ -1377,9 +1377,9 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             })}
           </div>
 
-          <div className="tv-surface-card shrink-0 px-6 py-4 rounded-2xl bg-[var(--tv-strip)] border border-white/10 flex items-center justify-between gap-4 text-[20px] text-neutral-300">
+          <div className="tv-surface-card @container shrink-0 px-6 py-4 rounded-2xl bg-[var(--tv-strip)] border border-white/10 flex items-center justify-between gap-4 text-[20px] text-neutral-300">
             <div className="flex items-center gap-3 min-w-0">
-              <Calendar className="w-5 h-5 shrink-0 text-neutral-400" strokeWidth={1.5} />
+              <Calendar className="w-5 h-5 shrink-0 text-neutral-400" />
               <span className="truncate">
                 {t("Jumu'ah")} <span className="text-white font-medium font-sans tabular-nums">{showTime(prayerData.jumuah)}</span>
               </span>
@@ -1387,28 +1387,30 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             {prayerData.isFriday && !quran.active ? (
               <button
                 onClick={playSurahAlKahf}
-                className="shrink-0 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-[18px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
+                className="shrink-0 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white/8 hover:bg-white/16 border border-white/10 text-neutral-200 text-[18px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
                 title={t('Listen to Surah Al-Kahf')}
+                aria-label={t('Listen to Surah Al-Kahf')}
               >
-                <BookOpen className="w-5 h-5" strokeWidth={1.5} />
-                <span>{t('Surah Al-Kahf')}</span>
+                <BookOpen className="w-5 h-5" />
+                <span className="@max-[560px]:hidden">{t('Surah Al-Kahf')}</span>
               </button>
             ) : adhkarWindow ? (
               <button
                 onClick={() => openDialogOf('adhkar')}
-                className="shrink-0 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/30 text-amber-200 text-[18px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
-                title={t('Morning & Evening Adhkar [A]')}
+                className="shrink-0 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white/8 hover:bg-white/16 border border-white/10 text-neutral-200 text-[18px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150"
+                title={t('Morning & evening Adhkar [A]')}
+                aria-label={t('Morning & evening Adhkar')}
               >
-                <Sparkles className="w-4 h-4" strokeWidth={1.5} />
-                <span>{t(adhkarWindow === 'morning' ? 'Morning Adhkar' : 'Evening Adhkar')}</span>
+                <TasbihIcon className="w-5 h-5" />
+                <span className="@max-[560px]:hidden">{t(adhkarWindow === 'morning' ? 'Morning Adhkar' : 'Evening Adhkar')}</span>
               </button>
             ) : null}
             <button
               onClick={() => openDialogOf('qibla')}
               className="flex items-center gap-2.5 shrink-0 px-2.5 py-1 -me-2 rounded-lg hover:bg-white/10 transition-colors duration-150 cursor-pointer"
-              title={t('Qibla Direction [K]')}
+              title={t('Qibla direction [K]')}
             >
-              <Compass className="w-5 h-5 text-amber-300/90" strokeWidth={1.5} />
+              <Compass className="w-5 h-5 text-neutral-400" />
               <span>
                 {t('Qibla')}{' '}
                 <span className="text-white font-medium">
@@ -1429,7 +1431,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
       >
         <div className="flex items-center gap-4 min-w-0">
           {focusedFooterLabel ? (
-            <span className="text-amber-200 font-medium whitespace-nowrap">
+            <span className="text-white font-medium whitespace-nowrap">
               {focusedFooterLabel}
             </span>
           ) : (
@@ -1443,77 +1445,77 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
           <button
             onClick={() => openDialogOf('language')}
             {...footerHintProps(t('Language [L]'))}
-            className="tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white text-[19px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer"
+            className="tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white text-[18px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer"
             title={t('Language [L]')}
           >
-            <Languages className="w-5 h-5 text-neutral-400" strokeWidth={1.5} />
+            <Languages className="w-5 h-5 text-neutral-400" />
             <span>{uiLanguage === 'ar' ? 'العربية' : 'English'}</span>
             <span className="text-neutral-500">·</span>
-            <span className="text-amber-300">{t('Hadith')}: {hadithLanguage === 'ar' ? 'العربية' : 'English'}</span>
+            <span>{t('Hadith')}: {hadithLanguage === 'ar' ? 'العربية' : 'English'}</span>
           </button>
 
           <button
             onClick={cycleSlideSpeed}
             {...footerHintProps(t('Hadith slide speed: {value}. Press to change.', { value: slideLabel }))}
-            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[19px] font-medium whitespace-nowrap ${
+            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap ${
               slideSeconds
                 ? 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
-                : 'bg-amber-500/15 text-amber-200 border border-amber-400/35'
+                : 'bg-white/20 text-white border border-white/25'
             }`}
             title={t('Hadith slide speed: how long each Hadith stays on screen [S]')}
             aria-label={t('Hadith slide speed: {value}. Press to change.', { value: slideLabel })}
           >
-            {slideSeconds ? <Timer className="w-5 h-5 text-neutral-400" strokeWidth={1.5} /> : <Pause className="w-5 h-5" strokeWidth={1.5} />}
+            {slideSeconds ? <Timer className="w-5 h-5 text-neutral-400" /> : <Pause className="w-5 h-5" />}
             <span>{slideLabel}</span>
           </button>
 
           <button
             onClick={cycleBrightness}
             {...footerHintProps(t('Screen brightness [B]'))}
-            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[19px] font-medium whitespace-nowrap ${
+            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap ${
               brightness === 100 || (brightness === 'auto' && effectiveBrightness === 100)
                 ? 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
-                : 'bg-amber-500/15 text-amber-200 border border-amber-400/35'
+                : 'bg-white/20 text-white border border-white/25'
             }`}
             title={t('Screen brightness [B]')}
             aria-label={t('Screen brightness: {value}%. Press to change.', { value: effectiveBrightness })}
           >
-            {effectiveBrightness === 100 ? <Sun className="w-5 h-5 text-neutral-400" strokeWidth={1.5} /> : <SunDim className="w-5 h-5" strokeWidth={1.5} />}
+            {effectiveBrightness === 100 ? <Sun className="w-5 h-5 text-neutral-400" /> : <SunDim className="w-5 h-5" />}
             <span>{brightness === 'auto' ? `${t('Auto')} ${effectiveBrightness}%` : `${brightness}%`}</span>
           </button>
 
           <button
             onClick={() => openDialogOf('quran')}
-            {...footerHintProps(t('Quran Recitation [Q]'))}
-            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[19px] font-medium whitespace-nowrap ${
+            {...footerHintProps(t('Quran recitation [Q]'))}
+            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap ${
               quran.active
                 ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-500/35'
                 : 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
             }`}
-            title={t('Quran Recitation [Q]')}
+            title={t('Quran recitation [Q]')}
           >
-            <BookOpen className="w-5 h-5 text-neutral-400" strokeWidth={1.5} />
+            <BookOpen className="w-5 h-5 text-neutral-400" />
             <span>{quran.active ? <span className="font-arabic">{quran.surah.ar}</span> : t('Quran')}</span>
           </button>
 
           <button
             onClick={() => openDialogOf('adhkar')}
-            {...footerHintProps(t('Morning & Evening Adhkar [A]'))}
+            {...footerHintProps(t('Morning & evening Adhkar [A]'))}
             className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Morning & Evening Adhkar [A]')}
-            aria-label={t('Morning & Evening Adhkar')}
+            title={t('Morning & evening Adhkar [A]')}
+            aria-label={t('Morning & evening Adhkar')}
           >
-            <Sparkles className="w-5 h-5" strokeWidth={1.5} />
+            <TasbihIcon className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => openDialogOf('sunpath')}
-            {...footerHintProps(t('Sun Path [P]'))}
+            {...footerHintProps(t('Sun path [P]'))}
             className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Sun Path [P]')}
-            aria-label={t('Sun Path')}
+            title={t('Sun path [P]')}
+            aria-label={t('Sun path')}
           >
-            <Orbit className="w-5 h-5" strokeWidth={1.5} />
+            <Orbit className="w-5 h-5" />
           </button>
 
           <button
@@ -1523,98 +1525,98 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             title={t('Announcements [N]')}
             aria-label={t('Announcements')}
           >
-            <Megaphone className="w-5 h-5 rtl:-scale-x-100" strokeWidth={1.5} />
+            <Megaphone className="w-5 h-5 rtl:-scale-x-100" />
           </button>
 
           <button
             onClick={toggleWallMode}
-            {...footerHintProps(t(wallMode ? 'Exit Wall-Clock Mode [W]' : 'Wall-Clock Mode [W]'))}
+            {...footerHintProps(t(wallMode ? 'Exit wall-clock mode [W]' : 'Wall-clock mode [W]'))}
             aria-pressed={wallMode}
             className={`tv-footer-pill p-3 rounded-xl transition-colors duration-150 cursor-pointer ${
               wallMode
-                ? 'bg-amber-500/15 text-amber-200 border border-amber-400/35'
+                ? 'bg-white/20 text-white border border-white/25'
                 : 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
             }`}
-            title={t('Wall-Clock Mode [W]')}
-            aria-label={t('Wall-Clock Mode')}
+            title={t('Wall-clock mode [W]')}
+            aria-label={t('Wall-clock mode')}
           >
-            <Clock className="w-5 h-5" strokeWidth={1.5} />
+            <Clock className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => openDialogOf('mosque')}
-            {...footerHintProps(t('Choose Mosque'))}
+            {...footerHintProps(t('Choose mosque'))}
             className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Choose Mosque')}
-            aria-label={t('Choose Mosque')}
+            title={t('Choose mosque')}
+            aria-label={t('Choose mosque')}
           >
-            <MapPin className="w-5 h-5" strokeWidth={1.5} />
+            <MapPin className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => openDialogOf('azan')}
-            {...footerHintProps(t('Azan Voices'))}
+            {...footerHintProps(t('Azan voices'))}
             className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Azan Voices')}
-            aria-label={t('Azan Voices')}
+            title={t('Azan voices')}
+            aria-label={t('Azan voices')}
           >
-            <Music className="w-5 h-5" strokeWidth={1.5} />
+            <Music className="w-5 h-5" />
           </button>
 
           <button
             onClick={cycleTheme}
-            {...footerHintProps(t('Switch Theme [T]'))}
-            className="tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer text-[19px] font-medium whitespace-nowrap"
-            title={t('Switch Theme [T]')}
+            {...footerHintProps(t('Switch theme [T]'))}
+            className="tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap"
+            title={t('Switch theme [T]')}
           >
-            <Palette className="w-5 h-5 text-neutral-400" strokeWidth={1.5} />
+            <Palette className="w-5 h-5 text-neutral-400" />
             <span>{themeLabel}</span>
           </button>
 
           <button
             onClick={toggleAutoAzan}
-            {...footerHintProps(t(azanSettings.autoAzanEnabled ? 'Auto-Azan On [M]' : 'Auto-Azan Muted [M]'))}
+            {...footerHintProps(t(azanSettings.autoAzanEnabled ? 'Auto-Azan on [M]' : 'Auto-Azan muted [M]'))}
             className={`tv-footer-pill p-3 rounded-xl transition-colors duration-150 cursor-pointer ${
               azanSettings.autoAzanEnabled
-                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
-                : 'bg-white/8 text-neutral-400'
+                ? 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
+                : 'bg-white/5 border border-white/10 text-neutral-500'
             }`}
-            title={t(azanSettings.autoAzanEnabled ? 'Auto-Azan On [M]' : 'Auto-Azan Muted [M]')}
-            aria-label={t(azanSettings.autoAzanEnabled ? 'Auto-Azan On [M]' : 'Auto-Azan Muted [M]')}
+            title={t(azanSettings.autoAzanEnabled ? 'Auto-Azan on [M]' : 'Auto-Azan muted [M]')}
+            aria-label={t(azanSettings.autoAzanEnabled ? 'Auto-Azan on [M]' : 'Auto-Azan muted [M]')}
             aria-pressed={azanSettings.autoAzanEnabled}
           >
-            {azanSettings.autoAzanEnabled ? <Volume2 className="w-5 h-5" strokeWidth={1.5} /> : <VolumeX className="w-5 h-5" strokeWidth={1.5} />}
+            {azanSettings.autoAzanEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
           </button>
 
           {!IN_ANDROID_APP && (
             <button
               onClick={toggleFullscreen}
-              {...footerHintProps(t('Toggle Fullscreen [F]'))}
+              {...footerHintProps(t('Toggle fullscreen [F]'))}
               className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-              title={t('Toggle Fullscreen [F]')}
-              aria-label={t('Toggle Fullscreen [F]')}
+              title={t('Toggle fullscreen [F]')}
+              aria-label={t('Toggle fullscreen [F]')}
             >
-              {isFullscreen ? <Minimize className="w-5 h-5" strokeWidth={1.5} /> : <Maximize className="w-5 h-5" strokeWidth={1.5} />}
+              {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
             </button>
           )}
 
           <button
             onClick={() => openDialogOf('help')}
-            {...footerHintProps(t('Remote & Keyboard Shortcuts [?]'))}
+            {...footerHintProps(t('Remote & keyboard shortcuts [?]'))}
             className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Remote & Keyboard Shortcuts [?]')}
-            aria-label={t('Remote & Keyboard Shortcuts')}
+            title={t('Remote & keyboard shortcuts [?]')}
+            aria-label={t('Remote & keyboard shortcuts')}
           >
-            <CircleHelp className="w-5 h-5" strokeWidth={1.5} />
+            <CircleHelp className="w-5 h-5" />
           </button>
 
           {onClose && (
             <button
               onClick={onClose}
-              {...footerHintProps(t('Exit TV View'))}
+              {...footerHintProps(t('Exit TV view'))}
               className="tv-footer-pill px-4 py-2.5 rounded-xl bg-white/8 hover:bg-rose-500/25 text-neutral-200 hover:text-white text-[18px] font-medium transition-colors duration-150 cursor-pointer"
             >
-              {t('Exit TV View')}
+              {t('Exit TV view')}
             </button>
           )}
         </div>

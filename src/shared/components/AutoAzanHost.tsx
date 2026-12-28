@@ -70,7 +70,7 @@ export const AutoAzanHost: React.FC<{ tv?: boolean }> = ({ tv = false }) => {
     startAzan(muezzin);
 
     const i18n = currentI18n();
-    showNotification(i18n.t('Allahu Akbar • Time for {prayer} Prayer', { prayer: i18n.prayer(duePrayer.name) }), {
+    showNotification(i18n.t('Allahu Akbar • Time for {prayer} prayer', { prayer: i18n.prayer(duePrayer.name) }), {
       body: i18n.t('Prayer time has arrived at {mosque} ({suburb}).', { mosque: selectedMosque.name, suburb: selectedMosque.suburb }),
       icon: './icon-512.png'
     });

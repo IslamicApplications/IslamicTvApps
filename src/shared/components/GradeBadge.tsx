@@ -5,8 +5,9 @@ import { describeGrade } from '../utils/hadithLibrary';
 import { useI18n } from '../i18n';
 
 const TONES = {
-  sahih: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
-  hasan: 'bg-sky-500/15 border-sky-500/40 text-sky-300',
+  // Sound Hadiths are quiet; only a weakness stands out
+  sahih: 'bg-white/5 border-white/20 text-neutral-200',
+  hasan: 'bg-white/5 border-white/20 text-neutral-200',
   daif: 'bg-orange-500/15 border-orange-500/40 text-orange-300',
   fabricated: 'bg-rose-500/20 border-rose-500/50 text-rose-300',
   other: 'bg-white/10 border-white/20 text-neutral-300',
@@ -21,7 +22,7 @@ interface GradeBadgeProps {
   showGrader?: boolean;
 }
 
-/** Authenticity grade of a Hadith (Sahih, Hasan, Daʻif, Mawduʻ…), coloured by strength. */
+/** Authenticity grade of a Hadith (Sahih, Hasan, Daʻif, Mawduʻ…); weak ones are coloured. */
 export const GradeBadge: React.FC<GradeBadgeProps> = ({ hadith, size = 'sm', showGrader = false }) => {
   const { language } = useI18n();
   const grade = describeGrade(hadith, language);

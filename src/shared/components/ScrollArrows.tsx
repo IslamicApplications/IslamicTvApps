@@ -23,6 +23,7 @@ export const ScrollArrows: React.FC<ScrollArrowsProps> = ({ listRef, t }) => (
         }}
         className="flex-1 min-h-[96px] px-5 flex items-center justify-center rounded-3xl bg-white/10 hover:bg-white/20 border border-white/10 text-neutral-200 cursor-pointer"
         title={t(dir === 'up' ? 'Scroll up' : 'Scroll down')}
+        aria-label={t(dir === 'up' ? 'Scroll up' : 'Scroll down')}
       >
         <Icon className="w-12 h-12" />
       </button>

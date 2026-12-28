@@ -15,7 +15,6 @@ import {
   Music,
   Palette,
   Share2,
-  Sparkles,
   Utensils,
   Volume2,
   VolumeX
@@ -31,6 +30,7 @@ import { HadithLanguage } from '../../hooks/useHadithLanguage';
 import { HadithTopic, describeHadith } from '../../utils/hadithLibrary';
 import { I18n } from '../../i18n';
 import { AppLogo } from '../AppLogo';
+import { TasbihIcon } from '../Tasbih';
 import { GradeBadge } from '../GradeBadge';
 import { IslamicPattern } from '../IslamicPattern';
 import { QuranNowPlaying, QuranPlayer } from '../QuranPlayer';
@@ -133,9 +133,13 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
     ? shownHadith.isArabic || /^\s*["“‘']/.test(shownHadith.text)
       ? shownHadith.text
       : <>&ldquo;{shownHadith.text}&rdquo;</>
-    : t('Loading the Hadith of the Day…');
+    : t('Loading the Hadith of the day…');
   const barButton =
-    'flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] text-[11px] font-semibold text-neutral-300 active:bg-white/10 cursor-pointer';
+    'flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] text-[11px] font-medium text-neutral-300 active:bg-white/10 cursor-pointer';
+
+  const tile =
+    'flex flex-col items-center justify-center gap-1 px-1 py-2 min-h-[60px] rounded-xl bg-white/8 active:bg-white/16 text-xs font-medium text-neutral-200 text-center cursor-pointer';
+  const hadithButton = 'min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg cursor-pointer';
 
   return (
     <div className="phone-view fixed inset-0 z-50 app-bg text-white flex flex-col transition-colors duration-700">
@@ -147,11 +151,11 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
           <button
             onClick={() => onOpenDialog('mosque')}
             className="min-w-0 flex items-start gap-2.5 text-start cursor-pointer"
-            title={t('Choose Mosque')}
+            title={t('Choose mosque')}
           >
             <AppLogo size={40} glow={false} />
             <span className="min-w-0">
-              <span className="block font-semibold text-amber-200 leading-snug line-clamp-2">{mosqueDisplayName(selectedMosque, i18n.isArabic)}</span>
+              <span className="block font-medium text-amber-200 leading-snug line-clamp-2">{mosqueDisplayName(selectedMosque, i18n.isArabic)}</span>
               <span className="flex items-center gap-1 text-xs text-neutral-400">
                 <MapPin className="w-3 h-3 shrink-0" />
                 {mosqueLocationLabel(selectedMosque, i18n.isArabic)}
@@ -161,7 +165,7 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
           <div dir="ltr" className="shrink-0 font-sans tabular-nums font-medium leading-none flex items-baseline gap-1">
             {i18n.isArabic && <span className="text-sm text-neutral-400 font-normal">{i18n.time(currentPeriod).trim()}</span>}
             <span className="text-3xl tracking-tight">{currentTimeStr}</span>
-            <span className="text-sm text-amber-400/80 font-normal">:{currentSecondsStr}</span>
+            <span className="text-sm text-amber-300/80 font-normal">:{currentSecondsStr}</span>
             {!i18n.isArabic && <span className="text-sm text-neutral-400 font-normal">{currentPeriod}</span>}
           </div>
         </header>
@@ -187,7 +191,7 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
         {/* Next prayer */}
         <section className="tv-surface-card relative overflow-hidden rounded-2xl px-5 py-4 bg-[var(--tv-hero-mid)] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs text-amber-300 font-medium">{t('Next Prayer')}</div>
+            <div className="text-xs text-amber-300 font-medium">{t('Next prayer')}</div>
             <div className="font-serif text-3xl font-medium leading-tight mt-0.5">
               {i18n.prayer(nextIsJumuah ? "Jumu'ah" : prayerData.nextPrayer.name)}
             </div>
@@ -216,7 +220,7 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
           </div>
           <div aria-hidden="true" className="absolute bottom-0 inset-x-0 h-[3px] bg-white/10 overflow-hidden">
             <div
-              className="h-full w-full bg-amber-400/80 origin-left rtl:origin-right transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="h-full w-full bg-accent/80 origin-left rtl:origin-right transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{ transform: `scaleX(${intervalProgress})` }}
             />
           </div>
@@ -231,7 +235,7 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
               title={t('Share prayer times')}
               aria-label={t('Share prayer times')}
             >
-              {sharedKind === 'schedule' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Share2 className="w-3.5 h-3.5" />}
+              {sharedKind === 'schedule' ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
               <span>{t(sharedKind === 'schedule' ? 'Copied' : 'Share')}</span>
             </button>
             <span className="flex-1" />
@@ -250,7 +254,7 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
                 <span className={`flex-1 min-w-0 font-medium ${isNext ? 'text-white' : 'text-neutral-200'}`}>
                   {i18n.prayer(isJumuah ? "Jumu'ah" : p.name)}
                   {isNext && (
-                    <span className="ms-2 text-[11px] px-2 py-0.5 rounded-md bg-amber-400 text-neutral-950 font-semibold align-middle">
+                    <span className="ms-2 text-[11px] px-2 py-0.5 rounded-md bg-accent text-neutral-950 font-medium align-middle">
                       {t('Next')}
                     </span>
                   )}
@@ -272,45 +276,38 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
               </div>
             );
           })}
-          <div className="flex items-center justify-between flex-wrap gap-2 px-4 py-3 text-xs text-neutral-300">
-            <span className="flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-neutral-400" strokeWidth={1.5} />
-              {t("Jumu'ah")} <span className="text-white font-medium font-sans tabular-nums">{showTime(prayerData.jumuah)}</span>
-            </span>
-            {prayerData.isFriday && !quran.active && (
-              <button
-                onClick={onPlayAlKahf}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 font-medium cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>{t('Surah Al-Kahf')}</span>
-              </button>
-            )}
-            <button
-              onClick={() => onOpenDialog('adhkar')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/8 active:bg-white/16 text-amber-200 font-medium cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} />
-              <span>{t(adhkarWindow === 'evening' ? 'Evening Adhkar' : adhkarWindow === 'morning' ? 'Morning Adhkar' : 'Adhkar')}</span>
-            </button>
-            <button
-              onClick={() => onOpenDialog('sunpath')}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md active:bg-white/10 cursor-pointer"
-            >
-              <Orbit className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
-              {t('Sun Path')}
-            </button>
-            <button
-              onClick={() => onOpenDialog('qibla')}
-              className="inline-flex items-center gap-1.5 px-2 py-1 -me-2 rounded-md active:bg-white/10 cursor-pointer"
-              title={t('Qibla Direction')}
-            >
-              <Compass className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
-              {t('Qibla')}{' '}
-              <span className="text-white font-medium">
-                <bdi dir="ltr" className="font-sans tabular-nums">{prayerData.qiblaBearing}°</bdi> {qiblaDirection}
+          <div className="px-4 py-3 space-y-3">
+            <div className="flex items-center justify-between gap-2 min-h-7 text-xs text-neutral-300">
+              <span className="flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-neutral-400" />
+                {t("Jumu'ah")} <span className="text-white font-medium font-sans tabular-nums">{showTime(prayerData.jumuah)}</span>
               </span>
-            </button>
+              {prayerData.isFriday && !quran.active && (
+                <button
+                  onClick={onPlayAlKahf}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/8 active:bg-white/16 text-neutral-200 font-medium cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>{t('Surah Al-Kahf')}</span>
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button onClick={() => onOpenDialog('adhkar')} className={tile}>
+                <TasbihIcon className="w-5 h-5 text-neutral-400" />
+                <span>{t(adhkarWindow === 'evening' ? 'Evening Adhkar' : adhkarWindow === 'morning' ? 'Morning Adhkar' : 'Adhkar')}</span>
+              </button>
+              <button onClick={() => onOpenDialog('sunpath')} className={tile}>
+                <Orbit className="w-5 h-5 text-neutral-400" />
+                <span>{t('Sun path')}</span>
+              </button>
+              <button onClick={() => onOpenDialog('qibla')} className={tile} title={t('Qibla direction')}>
+                <Compass className="w-5 h-5 text-neutral-400" />
+                <span>
+                  {t('Qibla')} <bdi dir="ltr" className="font-sans tabular-nums">{prayerData.qiblaBearing}°</bdi> {qiblaDirection}
+                </span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -320,15 +317,17 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
           </section>
         ) : (
           <section className="tv-surface-card relative overflow-hidden rounded-2xl bg-[var(--tv-panel)] border border-white/10 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-amber-300 text-xs font-medium truncate">
-                <BookOpenText className="w-4 h-4 shrink-0" strokeWidth={1.5} />
-                {activeHadith ? i18n.collection(activeHadith.collection) : 'sunnah.com'}
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 inline-flex items-center gap-2 text-amber-300 text-sm font-medium">
+                <BookOpenText className="w-4 h-4 shrink-0" />
+                <span>{activeHadith ? i18n.collection(activeHadith.collection) : 'sunnah.com'}</span>
               </span>
-              <div className="flex items-center gap-1.5 shrink-0">
+              {isDailyHadith && <span className="shrink-0 text-xs text-neutral-400">{t('Hadith of the day')}</span>}
+            </div>
+            <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => onOpenDialog('topic')}
-                  className="px-3 py-2 rounded-lg bg-white/8 active:bg-white/16 text-xs font-medium cursor-pointer max-w-[8rem] truncate"
+                  className="flex-1 min-w-0 px-3 min-h-[44px] rounded-lg bg-white/8 active:bg-white/16 text-xs font-medium text-start truncate cursor-pointer"
                   title={t('Hadith topic for the slides')}
                 >
                   {topic === SAVED_TOPIC_ID
@@ -344,31 +343,29 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
                       aria-pressed={isHadithSaved}
                       title={t(isHadithSaved ? 'Remove from saved Hadiths' : 'Save Hadith')}
                       aria-label={t(isHadithSaved ? 'Remove from saved Hadiths' : 'Save Hadith')}
-                      className={`p-2 rounded-lg cursor-pointer ${
-                        isHadithSaved ? 'bg-amber-500/20 text-amber-300' : 'bg-white/8 active:bg-white/16 text-neutral-300'
+                      className={`${hadithButton} ${
+                        isHadithSaved ? 'bg-white/20 text-white' : 'bg-white/8 active:bg-white/16 text-neutral-300'
                       }`}
                     >
-                      <Bookmark className={`w-4 h-4 ${isHadithSaved ? 'fill-amber-300' : ''}`} strokeWidth={1.5} />
+                      <Bookmark className={`w-4 h-4 ${isHadithSaved ? 'fill-current' : ''}`} />
                     </button>
                     <button
                       onClick={onShareHadith}
                       title={t(sharedKind === 'hadith' ? 'Copied' : 'Share Hadith')}
                       aria-label={t('Share Hadith')}
-                      className="p-2 rounded-lg bg-white/8 active:bg-white/16 cursor-pointer"
+                      className={`${hadithButton} bg-white/8 active:bg-white/16`}
                     >
-                      {sharedKind === 'hadith' ? <Check className="w-4 h-4 text-emerald-300" strokeWidth={1.5} /> : <Share2 className="w-4 h-4" strokeWidth={1.5} />}
+                      {sharedKind === 'hadith' ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
                     </button>
                   </>
                 )}
-                <button onClick={onPreviousHadith} title={t('Previous Hadith')} aria-label={t('Previous Hadith')} className="p-2 rounded-lg bg-white/8 active:bg-white/16 cursor-pointer">
-                  <ChevronLeft className="w-4 h-4 rtl:rotate-180" strokeWidth={1.5} />
+                <button onClick={onPreviousHadith} title={t('Previous Hadith')} aria-label={t('Previous Hadith')} className={`${hadithButton} bg-white/8 active:bg-white/16`}>
+                  <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
                 </button>
-                <button onClick={onNextHadith} title={t('Next Hadith')} aria-label={t('Next Hadith')} className="p-2 rounded-lg bg-white/8 active:bg-white/16 cursor-pointer">
-                  <ChevronRight className="w-4 h-4 rtl:rotate-180" strokeWidth={1.5} />
+                <button onClick={onNextHadith} title={t('Next Hadith')} aria-label={t('Next Hadith')} className={`${hadithButton} bg-white/8 active:bg-white/16`}>
+                  <ChevronRight className="w-4 h-4 rtl:rotate-180" />
                 </button>
-              </div>
             </div>
-            {isDailyHadith && <div className="text-xs text-neutral-400">{t('Hadith of the Day')}</div>}
             <div
               dir={shownHadith ? (shownHadith.isArabic ? 'rtl' : 'ltr') : undefined}
               lang={shownHadith ? (shownHadith.isArabic ? 'ar' : 'en') : undefined}
@@ -392,9 +389,9 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
         )}
 
         {prayerData.isRamadan && (
-          <section className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-emerald-950/50 border border-emerald-500/30 text-sm">
-            <Utensils className="w-4 h-4 text-emerald-400" />
-            {prayerData.ramadanDay && <span className="text-emerald-300 font-bold">{t('Ramadan {n}', { n: prayerData.ramadanDay })}</span>}
+          <section className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-sm">
+            <Utensils className="w-4 h-4 text-neutral-400" />
+            {prayerData.ramadanDay && <span className="text-white font-medium">{t('Ramadan {n}', { n: prayerData.ramadanDay })}</span>}
             <span className="text-neutral-300">
               {prayerData.nextFastingEvent.type === 'Iftar'
                 ? t('Iftar {time}', { time: i18n.time(prayerData.maghrib) })
@@ -428,7 +425,7 @@ export const PhoneDisplayView: React.FC<PhoneDisplayViewProps> = ({
         </button>
         <button
           onClick={onToggleAutoAzan}
-          className={`${barButton} ${azanSettings.autoAzanEnabled ? 'text-emerald-300' : 'text-neutral-500'}`}
+          className={`${barButton} ${azanSettings.autoAzanEnabled ? '' : 'text-neutral-500'}`}
           aria-pressed={azanSettings.autoAzanEnabled}
         >
           {azanSettings.autoAzanEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
