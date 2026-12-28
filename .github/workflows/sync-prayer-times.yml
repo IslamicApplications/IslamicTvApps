@@ -1,6 +1,8 @@
 # Keeps prayer times, Iqamah, Jumu'ah and Hijri offsets in step with awqat.com.au and
 # with the timetables mosques publish on their own websites (Preston Mosque, isv.org.au):
-# re-syncs every day and redeploys GitHub Pages when anything changed.
+# re-syncs every day and redeploys GitHub Pages when anything changed. Every good sync also
+# writes its date to sync.json on the site: TVs say so when it is more than a few days old.
+# A failed sync opens an issue (closed by the next good one), so it can't fail unnoticed.
 name: Sync prayer times
 
 on:
@@ -15,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: sync-prayer-times
@@ -59,9 +62,10 @@ jobs:
             git --no-pager diff --stat -- $FILES
           fi
 
-      - name: Test with the new data
-        if: steps.changes.outputs.changed == 'true'
-        run: npm test
+      # Only whether the times are plausible: the tests of the app itself run on every push,
+      # and must never hold back a mosque's new times
+      - name: Check the new data
+        run: npm run test:data
 
       - name: Commit to main
         if: steps.changes.outputs.changed == 'true'
@@ -78,6 +82,8 @@ jobs:
 
       - name: Deploy to gh-pages
         if: steps.changes.outputs.changed == 'true' || inputs.deploy
+        env:
+          SYNCED: ${{ steps.awqat.outcome == 'success' && steps.mosques.outcome == 'success' }}
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
@@ -87,11 +93,32 @@ jobs:
           # Everything but dev/, the dev branch's site (deploy-dev.yml)
           git rm -rq -- . ':(exclude)dev'
           cp -R "$GITHUB_WORKSPACE/dist/." .
+          # Dated only when both sources were read; otherwise the last good date stays
+          if [ "$SYNCED" = "true" ]; then
+            node "$GITHUB_WORKSPACE/scripts/sync-status.mjs" > sync.json
+          else
+            git checkout -q HEAD -- sync.json || true
+          fi
           printf '.DS_Store\n' > .gitignore
           git add -A
           if git diff --cached --quiet; then echo "Site unchanged."; exit 0; fi
           git commit -m "Deploy: prayer times sync"
           # Pushed from the main checkout, which holds the push credentials
+          git -C "$GITHUB_WORKSPACE" push origin "$(git rev-parse HEAD):refs/heads/gh-pages"
+
+      # Nothing changed: only the date of the check, without a new build (TVs don't reload)
+      - name: Record the check
+        if: steps.changes.outputs.changed != 'true' && !inputs.deploy && steps.awqat.outcome == 'success' && steps.mosques.outcome == 'success'
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages
+          git worktree add --detach ../ghp origin/gh-pages
+          cd ../ghp
+          node "$GITHUB_WORKSPACE/scripts/sync-status.mjs" > sync.json
+          git add sync.json
+          if git diff --cached --quiet; then echo "Already recorded today."; exit 0; fi
+          git commit -m "Prayer times checked, unchanged"
           git -C "$GITHUB_WORKSPACE" push origin "$(git rev-parse HEAD):refs/heads/gh-pages"
 
       # Show the run as failed when a download failed, after deploying whatever did sync
@@ -100,3 +127,25 @@ jobs:
         run: |
           echo "awqat.com.au: ${{ steps.awqat.outcome }}, mosque timetables: ${{ steps.mosques.outcome }}"
           exit 1
+
+      - name: Open an issue when the sync fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Prayer times are not syncing"
+          OPEN=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          # One issue for the whole outage, not a message every night
+          if [ -n "$OPEN" ]; then echo "Already reported in #$OPEN"; exit 0; fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" \
+            --body "The nightly sync failed, so TVs may show old Iqamah times until it is fixed. What went wrong: $RUN"
+
+      - name: Close the issue once it syncs again
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for N in $(gh issue list -R "$GITHUB_REPOSITORY" --state open --search 'in:title "Prayer times are not syncing"' --json number --jq '.[].number'); do
+            gh issue close "$N" -R "$GITHUB_REPOSITORY" --comment "Prayer times are syncing again."
+          done
