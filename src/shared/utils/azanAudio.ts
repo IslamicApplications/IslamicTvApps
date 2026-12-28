@@ -27,6 +27,8 @@ export interface AzanSettings {
   selectedDua?: DuaId;
   /** TV: play the Du'a when the Azan ends (on unless turned off) */
   duaAfterAzan?: boolean;
+  /** TV: show calm Post-Prayer Adhkar for 4 minutes after the prayer ends (on unless turned off) */
+  postPrayerAdhkar?: boolean;
   /** Android TV app: open over other apps and wake the TV from standby for the Azan (off unless turned on) */
   openForAzan?: boolean;
   /** Prayers it doesn't open for (false); the others open it */
@@ -124,6 +126,11 @@ export function isDuaAfterAzanOn(settings: Pick<AzanSettings, 'duaAfterAzan'>): 
   return settings.duaAfterAzan !== false;
 }
 
+/** Whether Post-Prayer Adhkar shows for 4 minutes after each prayer ends (on unless turned off). */
+export function isPostPrayerAdhkarOn(settings: Pick<AzanSettings, 'postPrayerAdhkar'>): boolean {
+  return settings.postPrayerAdhkar !== false;
+}
+
 /** The chosen Du'a recitation; an unknown or removed one falls back to the default. */
 export function getDuaForSettings(settings: AzanSettings): DuaId {
   const id = settings.selectedDua;
@@ -167,6 +174,38 @@ export function saveAzanSettings(settings: AzanSettings): void {
   try {
     localStorage.setItem(AZAN_SETTINGS_KEY, JSON.stringify(rest));
   } catch {}
+  precacheSelectedAzanAudio(settings);
+}
+
+/**
+ * Warms the browser cache with the user's chosen Azan, Iqamah and Du'a MP3s so the
+ * real recordings still play if the internet drops before the next prayer.
+ */
+export function precacheSelectedAzanAudio(settings: AzanSettings = getAzanSettings()): void {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  const urls = new Set<string>();
+  const addMuezzin = (id: MuezzinId) => {
+    const url = MUEZZIN_SOURCES[id]?.url;
+    if (url) urls.add(url);
+  };
+  addMuezzin(settings.selectedMuezzin);
+  for (const p of AZAN_PRAYERS) {
+    const own = settings.prayerMuezzins?.[p];
+    if (own) addMuezzin(own);
+  }
+  if (settings.iqamahSound !== false) urls.add(IQAMAH_SOURCE.url);
+  if (isDuaAfterAzanOn(settings)) urls.add(DUA_SOURCES[getDuaForSettings(settings)].url);
+
+  window.caches
+    .open('islamic-tv-v2')
+    .then((cache) =>
+      Promise.allSettled(
+        [...urls].map(async (url) => {
+          if (!(await cache.match(url))) await cache.add(url);
+        })
+      )
+    )
+    .catch(() => {});
 }
 
 const LAST_PLAYED_KEY = 'daily_hadith_azan_last_played_v1';

@@ -1,13 +1,21 @@
 import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { calculateMosquePrayerTimes, INITIAL_MOSQUES } from '../src/shared/utils/prayerTimes';
+import { calculateMosquePrayerTimes, formatLocationLocalTime, getPinnedLocationIds, getRecentLocationIds, INITIAL_MOSQUES, mosqueDisplayName, mosqueLocationLabel, prayerIntervalProgress, recordRecentLocation, saveCalcSettings, stripLeadingHourZero, togglePinnedLocation, WORLD_CITIES } from '../src/shared/utils/prayerTimes';
 import { getPrayerPhase, quranMayContinue, shouldPlayIqamah } from '../src/shared/components/PrayerPhaseOverlay';
+import { getPostPrayerAdhkarPhase, POST_PRAYER_ADHKAR, POST_PRAYER_ADHKAR_MINUTES } from '../src/shared/components/PostPrayerAdhkarOverlay';
+import { getIslamicOccasion } from '../src/shared/utils/islamicOccasions';
+import { currentAdhkarWindow, EVENING_ADHKAR, MORNING_ADHKAR } from '../src/shared/utils/adhkar';
+import { compassAngleDelta } from '../src/shared/components/tv/QiblaCompassDialog';
 import { claimIqamahTrigger, DEFAULT_AZAN_SETTINGS, DUA_IDS, DUA_SOURCES, getDuaForSettings, isDuaAfterAzanOn } from '../src/shared/utils/azanAudio';
-import { getQuranPosition, resumeStartSeconds, saveQuranPosition } from '../src/shared/utils/quran';
+import { getQuranPosition, resumeStartSeconds, saveQuranPosition, SURAHS } from '../src/shared/utils/quran';
 import { importSettingsFromHash } from '../src/tv/importSettings';
 import { confirmLeave, isBackKey } from '../src/shared/hooks/useBackHandler';
 import { directionScore, keyDirection, mostlyHidden, type Rect } from '../src/tv/useSpatialNavigation';
 import { isPhoneScreen, phoneMenuZoom } from '../src/tv/phone';
+import { getSavedHadiths, getWallMode, hadithSlideDurationMs, isHadithSaved, saveWallMode, toggleSavedHadith } from '../src/shared/utils/tvSettings';
+import { nextVolumeStep } from '../src/shared/components/tv/AzanVoicesDialog';
+import { filterMosques } from '../src/shared/components/tv/MosquePickerDialog';
+import { filterSurahs, FREQUENT_SURAHS, nextSleepTimer, SURAH_RANGES, surahsInRange } from '../src/shared/components/QuranPlayer';
 
 const amssa = INITIAL_MOSQUES.find((m) => m.id === 'amssa')!;
 // Saturday 3 October 2026 at AMSSA: Maghrib Adhan 6:29 pm, Iqamah 6:34 pm
@@ -256,5 +264,163 @@ describe('Phone layout', () => {
   it('zooms the TV-sized menus to the phone, never beyond their own size', () => {
     expect(phoneMenuZoom(393)).toBeCloseTo(0.546);
     expect(phoneMenuZoom(852)).toBe(1); // a phone held sideways: no need to shrink
+  });
+});
+
+describe('TV UX helpers', () => {
+  it('gives longer Hadiths 50% more reading time and returns 0 when paused', () => {
+    expect(hadithSlideDurationMs(0, 80)).toBe(0);
+    expect(hadithSlideDurationMs(25, 30)).toBe(25_000);
+    expect(hadithSlideDurationMs(25, 45)).toBe(25_000);
+    expect(hadithSlideDurationMs(25, 60)).toBe(37_500);
+  });
+
+  it('cycles Azan volume steps cleanly', () => {
+    expect(nextVolumeStep(0.5)).toBe(0.75);
+    expect(nextVolumeStep(0.75)).toBe(0.95);
+    expect(nextVolumeStep(0.95)).toBe(1.0);
+    expect(nextVolumeStep(1.0)).toBe(0.5);
+  });
+
+  it('filters mosques by name, suburb, area or state', () => {
+    expect(filterMosques(INITIAL_MOSQUES, '').length).toBe(INITIAL_MOSQUES.length);
+    const preston = filterMosques(INITIAL_MOSQUES, 'preston');
+    expect(preston.some((m) => m.id === 'isv')).toBe(true);
+    expect(filterMosques(INITIAL_MOSQUES, 'zzzz-no-match')).toEqual([]);
+  });
+
+  it('provides valid frequent surahs and complete surah range slices', () => {
+    expect(FREQUENT_SURAHS.every((n) => n >= 1 && n <= 114)).toBe(true);
+    expect(surahsInRange('all')).toHaveLength(114);
+    const totalSubRanges = SURAH_RANGES.filter((r) => r.id !== 'all').reduce((sum, r) => sum + surahsInRange(r.id).length, 0);
+    expect(totalSubRanges).toBe(114);
+  });
+
+  it('strips leading zeros from 12-hour display times and computes prayer interval progress', () => {
+    expect(stripLeadingHourZero('04:24 AM')).toBe('4:24 AM');
+    expect(stripLeadingHourZero('12:05 PM')).toBe('12:05 PM');
+    expect(stripLeadingHourZero('01:30 PM & 02:15 PM')).toBe('1:30 PM & 2:15 PM');
+
+    const midpoint = (day.adhanMinutes.Dhuhr + day.adhanMinutes.Asr) / 2;
+    expect(prayerIntervalProgress(day, midpoint)).toBeCloseTo(0.5, 2);
+    expect(prayerIntervalProgress(day, day.adhanMinutes.Asr)).toBeCloseTo(0, 2);
+    // Late night after Isha stays within [0, 1]
+    const lateNight = prayerIntervalProgress(day, day.adhanMinutes.Isha + 60);
+    expect(lateNight).toBeGreaterThan(0);
+    expect(lateNight).toBeLessThan(1);
+    // Iqamah countdown phase exposes totalSeconds for the circular progress ring
+    expect(getPrayerPhase(day, adhan + 1)).toMatchObject({ kind: 'countdown', totalSeconds: (iqama - adhan) * 60 });
+  });
+
+  it('shows Post-Prayer Adhkar for 4 minutes right after the prayer phase ends', () => {
+    expect(POST_PRAYER_ADHKAR.length).toBeGreaterThanOrEqual(5);
+    // Maghrib takes 10 min after Iqamah -> Adhkar window is [iqama + 10, iqama + 14)
+    expect(getPostPrayerAdhkarPhase(day, iqama + 9.5, true)).toBeNull();
+    expect(getPostPrayerAdhkarPhase(day, iqama + 10, true)).toMatchObject({ prayer: 'Maghrib' });
+    expect(getPostPrayerAdhkarPhase(day, iqama + 10 + POST_PRAYER_ADHKAR_MINUTES - 0.1, true)).toMatchObject({ prayer: 'Maghrib' });
+    expect(getPostPrayerAdhkarPhase(day, iqama + 10 + POST_PRAYER_ADHKAR_MINUTES, true)).toBeNull();
+    expect(getPostPrayerAdhkarPhase(day, iqama + 10.5, false)).toBeNull();
+  });
+
+  it('detects Islamic occasions and Sunnah fasting days cleanly', () => {
+    expect(getIslamicOccasion({ day: 1, month: 'Shawwal' }, 2)?.id).toBe('eid-fitr');
+    expect(getIslamicOccasion({ day: 9, month: 'Dhuʻl-Hijjah' }, 5)?.id).toBe('arafah');
+    expect(getIslamicOccasion({ day: 10, month: 'Dhuʻl-Hijjah' }, 6)?.id).toBe('eid-adha');
+    expect(getIslamicOccasion({ day: 10, month: 'Muharram' }, 3)?.id).toBe('ashura');
+    expect(getIslamicOccasion({ day: 27, month: 'Ramadan' }, 5)?.label).toBe('The last ten nights: seek Laylat al-Qadr');
+    expect(getIslamicOccasion({ day: 14, month: 'Rajab' }, 2)?.id).toBe('white-days');
+    expect(getIslamicOccasion({ day: 12, month: 'Dhuʻl-Hijjah' }, 1)).toBeNull(); // Days of Tashreeq
+    expect(getIslamicOccasion({ day: 5, month: 'Safar' }, 1)?.id).toBe('sunnah-fast');
+  });
+
+  it('supports Arabic world-city labels, Arabic search, world Iqamah toggle, and minute offset', () => {
+    const cairo = WORLD_CITIES.find((c) => c.id === 'world-cairo')!;
+    expect(mosqueDisplayName(cairo, true)).toBe('القاهرة');
+    expect(mosqueLocationLabel(cairo, true)).toBe('مصر');
+    expect(filterMosques(WORLD_CITIES, 'القاهرة').some((c) => c.id === 'world-cairo')).toBe(true);
+
+    saveCalcSettings({ method: 'auto', asrSchool: 'standard', showWorldIqamah: false, minuteOffset: 0 });
+    const noIqama = calculateMosquePrayerTimes(cairo, new Date('2026-10-02T12:00:00Z'));
+    expect(noIqama.iqama.Fajr).toBeUndefined();
+
+    saveCalcSettings({ method: 'auto', asrSchool: 'standard', showWorldIqamah: true, minuteOffset: 2 });
+    const shifted = calculateMosquePrayerTimes(cairo, new Date('2026-10-02T12:00:00Z'));
+    expect(shifted.adhanMinutes.Dhuhr - noIqama.adhanMinutes.Dhuhr).toBe(2);
+    saveCalcSettings({ method: 'auto', asrSchool: 'standard', showWorldIqamah: true, minuteOffset: 0 });
+  });
+
+  it('computes shortest Qibla compass angle delta and Morning/Evening Adhkar windows', () => {
+    expect(compassAngleDelta(278, 278)).toBe(0);
+    expect(compassAngleDelta(10, 350)).toBe(20);
+    expect(compassAngleDelta(350, 10)).toBe(-20);
+
+    expect(MORNING_ADHKAR.length).toBeGreaterThanOrEqual(8);
+    expect(EVENING_ADHKAR.length).toBeGreaterThanOrEqual(8);
+    expect(currentAdhkarWindow(day, day.adhanMinutes.Fajr + 30)).toBe('morning');
+    expect(currentAdhkarWindow(day, day.adhanMinutes.Dhuhr + 30)).toBeNull();
+    expect(currentAdhkarWindow(day, day.adhanMinutes.Asr + 30)).toBe('evening');
+    expect(currentAdhkarWindow(day, day.adhanMinutes.Isha + 30)).toBeNull();
+  });
+
+  it('persists pinned/recent locations and formats world city local times', () => {
+    localStorage.clear();
+    expect(getPinnedLocationIds()).toEqual([]);
+    togglePinnedLocation('world-makkah');
+    togglePinnedLocation('world-london');
+    expect(getPinnedLocationIds()).toEqual(['world-london', 'world-makkah']);
+    togglePinnedLocation('world-makkah');
+    expect(getPinnedLocationIds()).toEqual(['world-london']);
+
+    recordRecentLocation('world-cairo');
+    recordRecentLocation('world-tokyo');
+    expect(getRecentLocationIds()).toEqual(['world-tokyo', 'world-cairo']);
+
+    const tokyo = WORLD_CITIES.find((c) => c.id === 'world-tokyo')!;
+    expect(formatLocationLocalTime(tokyo, new Date('2026-10-02T03:05:00Z'))).toBe('12:05 PM');
+  });
+
+  it('cycles Quran sleep timer, filters surahs in English/Arabic, and persists wall mode & saved Hadiths', () => {
+    expect(nextSleepTimer(0)).toBe(15);
+    expect(nextSleepTimer(15)).toBe(30);
+    expect(nextSleepTimer(30)).toBe(60);
+    expect(nextSleepTimer(60)).toBe('surah');
+    expect(nextSleepTimer('surah')).toBe(0);
+
+    expect(filterSurahs(SURAHS, '18')[0]?.n).toBe(18);
+    expect(filterSurahs(SURAHS, 'kahf').some((s) => s.n === 18)).toBe(true);
+    expect(filterSurahs(SURAHS, 'الكهف').some((s) => s.n === 18)).toBe(true);
+    expect(filterSurahs(SURAHS, 'zzzz-none')).toEqual([]);
+
+    localStorage.clear();
+    expect(getWallMode()).toBe(false);
+    saveWallMode(true);
+    expect(getWallMode()).toBe(true);
+    saveWallMode(false);
+    expect(getWallMode()).toBe(false);
+
+    const sampleHadith = {
+      id: 'bukhari-1',
+      collection: 'Sahih al-Bukhari',
+      volume: 1,
+      bookNumber: 1,
+      bookName: 'Revelation',
+      hadithNumber: '1',
+      narrator: 'Narrated Umar bin Al-Khattab:',
+      reference: 'Bukhari 1',
+      text: 'Actions are judged by intentions.',
+      excerpt: 'Actions are judged by intentions.',
+      wordCount: 5,
+      isLong: false,
+      startPage: 1,
+      endPage: 1,
+      sourceUrl: 'https://sunnah.com/bukhari:1',
+      pdfPage: 1
+    };
+    expect(isHadithSaved('bukhari-1')).toBe(false);
+    toggleSavedHadith(sampleHadith);
+    expect(isHadithSaved('bukhari-1')).toBe(true);
+    expect(getSavedHadiths()).toHaveLength(1);
+    toggleSavedHadith(sampleHadith);
+    expect(isHadithSaved('bukhari-1')).toBe(false);
   });
 });

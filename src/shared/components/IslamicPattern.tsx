@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface IslamicPatternProps {
   opacity?: number; // 0 to 100
@@ -14,6 +14,7 @@ export const IslamicPattern: React.FC<IslamicPatternProps> = ({
   patternType = 'girih-star',
   color = 'var(--pattern)'
 }) => {
+  const patternId = useId();
   const normOpacity = Math.max(0, Math.min(100, opacity)) / 100;
 
   if (patternType === 'arabesque-lattice') {
@@ -25,7 +26,7 @@ export const IslamicPattern: React.FC<IslamicPatternProps> = ({
       >
         <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
           <defs>
-            <pattern id="arabesque-lattice" width="60" height="60" patternUnits="userSpaceOnUse">
+            <pattern id={patternId} width="60" height="60" patternUnits="userSpaceOnUse">
               <path
                 d="M 30,0 L 60,30 L 30,60 L 0,30 Z"
                 fill="none"
@@ -46,7 +47,7 @@ export const IslamicPattern: React.FC<IslamicPatternProps> = ({
               />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill="url(#arabesque-lattice)" />
+          <rect width="100%" height="100%" fill={`url(#${patternId})`} />
         </svg>
       </div>
     );
@@ -61,7 +62,7 @@ export const IslamicPattern: React.FC<IslamicPatternProps> = ({
     >
       <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
         <defs>
-          <pattern id="girih-star" width="80" height="80" patternUnits="userSpaceOnUse">
+          <pattern id={patternId} width="80" height="80" patternUnits="userSpaceOnUse">
             {/* 8-pointed central star */}
             <path
               d="M 40,16 L 47,29 L 61,22 L 54,36 L 68,40 L 54,44 L 61,58 L 47,51 L 40,64 L 33,51 L 19,58 L 26,44 L 12,40 L 26,36 L 19,22 L 33,29 Z"
@@ -90,7 +91,7 @@ export const IslamicPattern: React.FC<IslamicPatternProps> = ({
             <circle cx="80" cy="80" r="8" fill="none" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.3" />
           </pattern>
         </defs>
-        <rect width="100%" height="100%" fill="url(#girih-star)" />
+        <rect width="100%" height="100%" fill={`url(#${patternId})`} />
       </svg>
     </div>
   );

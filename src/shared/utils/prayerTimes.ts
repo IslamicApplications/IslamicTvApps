@@ -1,11 +1,76 @@
 import mosquesData from '../data/mosques.json';
+import worldCitiesData from '../data/worldCities.json';
 import { getHijriDate } from './hijri';
 import { getAwqatDay, getAwqatJumuah, IqamaPrayer } from './awqat';
 import { getTimetableDay, getTimetableJumuah, getTimetableSite } from './mosqueTimetable';
 
+export type WorldRegion = 'Middle East' | 'Africa' | 'Asia' | 'Europe' | 'Americas' | 'Oceania';
+export const WORLD_REGIONS: WorldRegion[] = ['Middle East', 'Africa', 'Asia', 'Europe', 'Americas', 'Oceania'];
+
+export type CalcMethodId = 'MWL' | 'Makkah' | 'ISNA' | 'Egypt' | 'Karachi' | 'Singapore' | 'Turkey';
+export type AsrSchool = 'standard' | 'hanafi';
+
+export interface CalcMethodSpec {
+  id: CalcMethodId;
+  label: string;
+  fajrAngle: number;
+  ishaAngle?: number;
+  /** Fixed minutes after Maghrib (Umm al-Qura: 90 min, 120 min in Ramadan) */
+  ishaMinutesAfterMaghrib?: number;
+  ishaMinutesRamadan?: number;
+}
+
+export const CALC_METHODS: Record<CalcMethodId, CalcMethodSpec> = {
+  MWL: { id: 'MWL', label: 'Muslim World League', fajrAngle: 18, ishaAngle: 17 },
+  Makkah: { id: 'Makkah', label: 'Umm al-Qura (Makkah)', fajrAngle: 18.5, ishaMinutesAfterMaghrib: 90, ishaMinutesRamadan: 120 },
+  ISNA: { id: 'ISNA', label: 'ISNA (North America)', fajrAngle: 15, ishaAngle: 15 },
+  Egypt: { id: 'Egypt', label: 'Egyptian General Authority', fajrAngle: 19.5, ishaAngle: 17.5 },
+  Karachi: { id: 'Karachi', label: 'Karachi (South Asia)', fajrAngle: 18, ishaAngle: 18 },
+  Singapore: { id: 'Singapore', label: 'MUIS / JAKIM (SE Asia)', fajrAngle: 20, ishaAngle: 18 },
+  Turkey: { id: 'Turkey', label: 'Diyanet (Turkey)', fajrAngle: 18, ishaAngle: 17 }
+};
+
+export const CALC_METHOD_IDS = Object.keys(CALC_METHODS) as CalcMethodId[];
+
+export interface CalcSettings {
+  /** 'auto' uses the city's regional calculation method */
+  method: 'auto' | CalcMethodId;
+  asrSchool: AsrSchool;
+  /** Whether calculated world cities display Iqamah times and countdowns (default true) */
+  showWorldIqamah: boolean;
+  /** Fine-tuning adjustment in minutes (-5..+5) for calculated prayer times */
+  minuteOffset: number;
+}
+
+const CALC_SETTINGS_KEY = 'daily_hadith_calc_settings_v1';
+export const CALC_SETTINGS_EVENT = 'daily-hadith:calc-settings-change';
+
+export function getCalcSettings(): CalcSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CALC_SETTINGS_KEY) || 'null');
+    if (saved) {
+      const method = saved.method === 'auto' || saved.method in CALC_METHODS ? saved.method : 'auto';
+      const asrSchool: AsrSchool = saved.asrSchool === 'hanafi' ? 'hanafi' : 'standard';
+      const showWorldIqamah = saved.showWorldIqamah !== false;
+      const rawOffset = Number(saved.minuteOffset);
+      const minuteOffset = Number.isFinite(rawOffset) ? Math.max(-5, Math.min(5, Math.round(rawOffset))) : 0;
+      return { method, asrSchool, showWorldIqamah, minuteOffset };
+    }
+  } catch {}
+  return { method: 'auto', asrSchool: 'standard', showWorldIqamah: true, minuteOffset: 0 };
+}
+
+export function saveCalcSettings(settings: CalcSettings): void {
+  try {
+    localStorage.setItem(CALC_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {}
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CALC_SETTINGS_EVENT));
+}
+
 export interface Mosque {
   id: string;
   name: string;
+  nameAr?: string;
   loc: string;
   suburb: string;
   state: string;
@@ -18,6 +83,24 @@ export interface Mosque {
   jumuah: string;
   distanceKm?: number;
   isCustom?: boolean;
+  /** World city fields (absent on Australian Awqat mosques) */
+  country?: string;
+  countryAr?: string;
+  region?: WorldRegion;
+  timeZone?: string;
+  calcMethod?: CalcMethodId;
+  isWorldCity?: boolean;
+}
+
+/** Localized city or mosque display name. */
+export function mosqueDisplayName(mosque: Pick<Mosque, 'name' | 'nameAr'>, isArabic = false): string {
+  return isArabic && mosque.nameAr ? mosque.nameAr : mosque.name;
+}
+
+/** Clean secondary location label: country for world cities, "Suburb, STATE" for Australian mosques. */
+export function mosqueLocationLabel(mosque: Pick<Mosque, 'country' | 'countryAr' | 'suburb' | 'state'>, isArabic = false): string {
+  if (mosque.country) return isArabic && mosque.countryAr ? mosque.countryAr : mosque.country;
+  return `${mosque.suburb}, ${mosque.state}`;
 }
 
 export interface PrayerTimesResult {
@@ -77,6 +160,7 @@ export interface PrayerTimesResult {
 }
 
 export const INITIAL_MOSQUES: Mosque[] = mosquesData as Mosque[];
+export const WORLD_CITIES: Mosque[] = worldCitiesData as Mosque[];
 
 const CUSTOM_MOSQUES_KEY = 'daily_hadith_custom_mosques_v1';
 const SELECTED_MOSQUE_KEY = 'daily_hadith_selected_mosque_id_v2';
@@ -85,9 +169,9 @@ export function getAllMosques(): Mosque[] {
   try {
     const raw = localStorage.getItem(CUSTOM_MOSQUES_KEY);
     const custom: Mosque[] = raw ? JSON.parse(raw) : [];
-    return [...custom, ...INITIAL_MOSQUES];
+    return [...custom, ...INITIAL_MOSQUES, ...WORLD_CITIES];
   } catch {
-    return INITIAL_MOSQUES;
+    return [...INITIAL_MOSQUES, ...WORLD_CITIES];
   }
 }
 
@@ -218,16 +302,25 @@ export function calculateQiblaBearing(lat: number, lng: number): number {
 export function calculateMosquePrayerTimes(
   mosque?: Mosque,
   date: Date = new Date(),
-  fajrAngle: number = 18.0,
-  ishaAngle: number = 18.0
+  fajrAngle?: number,
+  ishaAngle?: number,
+  asrSchoolOverride?: AsrSchool
 ): PrayerTimesResult {
   const currentMosque = mosque || getSelectedMosque();
   const lat = currentMosque.lat;
   const lng = currentMosque.lng;
-  
-  const timeZone = STATE_TIMEZONES[currentMosque.state?.toUpperCase()];
+
+  const timeZone = currentMosque.timeZone || STATE_TIMEZONES[currentMosque.state?.toUpperCase()];
   const clock = getZonedClock(date, timeZone);
   const tzOffset = clock.offsetHours;
+
+  const calcSettings = getCalcSettings();
+  const resolvedMethodId: CalcMethodId =
+    calcSettings.method === 'auto' ? (currentMosque.calcMethod ?? 'MWL') : calcSettings.method;
+  const methodSpec = CALC_METHODS[resolvedMethodId];
+  const effectiveFajrAngle = fajrAngle ?? methodSpec.fajrAngle;
+  const effectiveIshaAngle = ishaAngle ?? methodSpec.ishaAngle ?? 18.0;
+  const asrShadowFactor = (asrSchoolOverride ?? calcSettings.asrSchool) === 'hanafi' ? 2.0 : 1.0;
 
   const oneDay = 1000 * 60 * 60 * 24;
   const N = Math.round((Date.UTC(clock.year, clock.month - 1, clock.day) - Date.UTC(clock.year, 0, 0)) / oneDay);
@@ -258,16 +351,27 @@ export function calculateMosquePrayerTimes(
   };
 
   const ha_sun = hour_angle(0, true) || 6;
-  const sunrise_val = dhuhr_val - ha_sun;
-  const sunset_val = dhuhr_val + ha_sun;
+  const sunrise_val = Math.max(0.5, dhuhr_val - ha_sun);
+  const sunset_val = Math.min(23.5, dhuhr_val + ha_sun);
+  // High-latitude fallback (standard 1/7th-of-night rule) keeps northern summer times valid within the day
+  const nightSeventh = Math.max(0.5, ((24 - sunset_val) + sunrise_val) / 7);
 
-  const ha_fajr = hour_angle(fajrAngle);
-  const fajr_val = ha_fajr ? dhuhr_val - ha_fajr : sunrise_val - 1.5;
+  const ha_fajr = hour_angle(effectiveFajrAngle);
+  const raw_fajr = ha_fajr ? dhuhr_val - ha_fajr : sunrise_val - nightSeventh;
+  const fajr_val = raw_fajr < 0.08 ? Math.max(0.08, sunrise_val - nightSeventh) : Math.min(sunrise_val - 0.25, raw_fajr);
 
-  const ha_isha = hour_angle(ishaAngle);
-  const isha_val = ha_isha ? dhuhr_val + ha_isha : sunset_val + 1.5;
+  const dayHijri = getHijriDate(new Date(clock.year, clock.month - 1, clock.day));
+  let raw_isha: number;
+  if (ishaAngle === undefined && methodSpec.ishaMinutesAfterMaghrib !== undefined) {
+    const mins = dayHijri.month === 'Ramadan' && methodSpec.ishaMinutesRamadan ? methodSpec.ishaMinutesRamadan : methodSpec.ishaMinutesAfterMaghrib;
+    raw_isha = sunset_val + mins / 60;
+  } else {
+    const ha_isha = hour_angle(effectiveIshaAngle);
+    raw_isha = ha_isha ? dhuhr_val + ha_isha : sunset_val + nightSeventh;
+  }
+  const isha_val = raw_isha > 23.92 ? Math.min(23.92, sunset_val + nightSeventh) : Math.max(sunset_val + 0.25, raw_isha);
 
-  const asr_alt = (Math.atan(1.0 / (1.0 + Math.tan(Math.abs(lat_rad - dec_rad)))) * 180) / Math.PI;
+  const asr_alt = (Math.atan(1.0 / (asrShadowFactor + Math.tan(Math.abs(lat_rad - dec_rad)))) * 180) / Math.PI;
   const asr_alt_rad = (asr_alt * Math.PI) / 180;
   const cos_ha_asr = (Math.sin(asr_alt_rad) - Math.sin(lat_rad) * Math.sin(dec_rad)) / (Math.cos(lat_rad) * Math.cos(dec_rad));
   const ha_asr = (Math.acos(Math.max(-1, Math.min(1, cos_ha_asr))) * 180) / Math.PI / 15.0;
@@ -309,9 +413,12 @@ export function calculateMosquePrayerTimes(
     return get(currentMosque.id, d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), timeZone);
   };
   const awqat = awqatDayFor(0);
+  const offsetHours = calcSettings.minuteOffset / 60;
   const dayTimes = awqat
     ? awqat.times.map((m) => m / 60)
-    : [fajr_val, sunrise_val, dhuhr_val, asr_val, maghrib_val, isha_val];
+    : [fajr_val, sunrise_val, dhuhr_val, asr_val, maghrib_val, isha_val].map((t) =>
+        Math.max(0.05, Math.min(23.95, t + offsetHours))
+      );
 
   const fObj = formatDecTime(dayTimes[0]);
   const sObj = formatDecTime(dayTimes[1]);
@@ -320,9 +427,10 @@ export function calculateMosquePrayerTimes(
   const mObj = formatDecTime(dayTimes[4]);
   const iObj = formatDecTime(dayTimes[5]);
 
-  // Iqamah: Awqat's times (fixed or minutes after the Adhan), else the app's offsets
+  // Iqamah: Awqat's times (fixed or minutes after the Adhan), else the app's offsets (can be hidden for world cities)
   const iqamaMinutes = (name: IqamaPrayer, adhan: number): number | undefined => {
     if (awqat) return awqat.iqama[name];
+    if (currentMosque.isWorldCity && !calcSettings.showWorldIqamah) return undefined;
     const offset = currentMosque.iqamaOffsets?.[name] ?? ({ Fajr: 20, Dhuhr: 15, Asr: 15, Maghrib: 5, Isha: 10 } as const)[name];
     return adhan + offset;
   };
@@ -470,7 +578,7 @@ export function calculateMosquePrayerTimes(
  * the mosque's day that `date` falls on (also across the night the clocks change).
  */
 export function mosqueTimeToEpoch(mosque: Mosque, date: Date, minutes: number): number {
-  const timeZone = STATE_TIMEZONES[mosque.state?.toUpperCase()];
+  const timeZone = mosque.timeZone || STATE_TIMEZONES[mosque.state?.toUpperCase()];
   const clock = getZonedClock(date, timeZone);
   const wall = Date.UTC(clock.year, clock.month - 1, clock.day) + Math.round(minutes * 60_000);
   const guess = wall - clock.offsetHours * 3_600_000;
@@ -504,11 +612,61 @@ export function getSelectedMosque(): Mosque {
 }
 
 export const MOSQUE_CHANGE_EVENT = 'daily-hadith:mosque-change';
+const PINNED_LOCATIONS_KEY = 'daily_hadith_pinned_locations_v1';
+const RECENT_LOCATIONS_KEY = 'daily_hadith_recent_locations_v1';
+
+export function getPinnedLocationIds(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PINNED_LOCATIONS_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function togglePinnedLocation(mosqueId: string): string[] {
+  const current = getPinnedLocationIds();
+  const next = current.includes(mosqueId)
+    ? current.filter((id) => id !== mosqueId)
+    : [mosqueId, ...current].slice(0, 12);
+  try {
+    localStorage.setItem(PINNED_LOCATIONS_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+export function getRecentLocationIds(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_LOCATIONS_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentLocation(mosqueId: string): string[] {
+  const next = [mosqueId, ...getRecentLocationIds().filter((id) => id !== mosqueId)].slice(0, 6);
+  try {
+    localStorage.setItem(RECENT_LOCATIONS_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+/** Returns a city's current wall-clock time ("2:45 PM") in its own IANA time zone. */
+export function formatLocationLocalTime(mosque: Mosque, date: Date = new Date()): string | null {
+  const timeZone = mosque.timeZone || STATE_TIMEZONES[mosque.state?.toUpperCase()];
+  if (!timeZone) return null;
+  const clock = getZonedClock(date, timeZone);
+  const period = clock.hours < 12 ? 'AM' : 'PM';
+  const h12 = clock.hours % 12 || 12;
+  return `${h12}:${String(clock.minutes).padStart(2, '0')} ${period}`;
+}
 
 export function saveSelectedMosque(mosqueId: string): void {
   try {
     localStorage.setItem(SELECTED_MOSQUE_KEY, mosqueId);
   } catch {}
+  recordRecentLocation(mosqueId);
   window.dispatchEvent(new Event(MOSQUE_CHANGE_EVENT));
 }
 
@@ -525,4 +683,45 @@ export function getDuePrayer(result: PrayerTimesResult): { name: string; time: s
   ];
   const due = schedule.find(p => p.time24 === result.localTime24);
   return due ? { name: due.name, time: due.time } : null;
+}
+
+/** Strips a leading zero on 12-hour display times ("04:24 AM" -> "4:24 AM") for cleaner visual rhythm. */
+export function stripLeadingHourZero(time: string): string {
+  return time.replace(/(^|\s)0(\d:\d\d)/g, '$1$2');
+}
+
+/**
+ * Fraction [0..1] of the interval elapsed from the current prayer's start to the next prayer's
+ * start, used for the subtle timeline progress bar on the Next Prayer card.
+ */
+export function prayerIntervalProgress(result: PrayerTimesResult, minutesNow: number): number {
+  const sunriseMatch = result.sunrise.match(/(\d+):(\d+) (AM|PM)/);
+  const sunriseMins = sunriseMatch
+    ? ((Number(sunriseMatch[1]) % 12) + (sunriseMatch[3] === 'PM' ? 12 : 0)) * 60 + Number(sunriseMatch[2])
+    : result.adhanMinutes.Fajr + 90;
+
+  const stops = [
+    result.adhanMinutes.Fajr,
+    sunriseMins,
+    result.adhanMinutes.Dhuhr,
+    result.adhanMinutes.Asr,
+    result.adhanMinutes.Maghrib,
+    result.adhanMinutes.Isha
+  ];
+
+  let start = stops[stops.length - 1];
+  let end = stops[0] + 1440;
+  let cur = minutesNow < stops[0] ? minutesNow + 1440 : minutesNow;
+
+  for (let i = 0; i < stops.length; i++) {
+    if (minutesNow < stops[i]) {
+      end = stops[i];
+      start = i === 0 ? stops[stops.length - 1] - 1440 : stops[i - 1];
+      cur = minutesNow;
+      break;
+    }
+  }
+
+  const span = Math.max(1, end - start);
+  return Math.max(0, Math.min(1, (cur - start) / span));
 }

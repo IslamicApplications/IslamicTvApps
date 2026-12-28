@@ -1,11 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Mosque,
-  calculateMosquePrayerTimes,
-  getSelectedMosque,
-  getDuePrayer,
-  MOSQUE_CHANGE_EVENT
-} from '../utils/prayerTimes';
+import { getDuePrayer } from '../utils/prayerTimes';
 import {
   MuezzinId,
   playAzan,
@@ -15,11 +9,13 @@ import {
   claimAzanTrigger,
   isIqamahPlaying,
   isDuaAfterAzanOn,
+  precacheSelectedAzanAudio,
   unlockAudioOnFirstInteraction
 } from '../utils/azanAudio';
 import { showNotification } from '../utils/notify';
 import { currentI18n } from '../i18n';
 import { checkPrayerReminders } from '../utils/prayerReminders';
+import { useMosquePrayerClock } from '../hooks/useMosquePrayerClock';
 import { AzanLiveModal } from './AzanLiveModal';
 
 /** The popup closes after this long even if the Azan never reports its end (e.g. sound blocked) */
@@ -29,13 +25,19 @@ const AZAN_POPUP_MAX_MS = 8 * 60_000;
  * The app-wide auto-Azan watcher. Render exactly one per app: it plays the Azan
  * when a prayer time arrives at the selected mosque and shows the live Azan modal.
  */
-export const AutoAzanHost: React.FC = () => {
-  const [selectedMosque, setSelectedMosque] = useState<Mosque>(getSelectedMosque());
+export const AutoAzanHost: React.FC<{ tv?: boolean }> = ({ tv = false }) => {
+  const { mosque: selectedMosque, prayerData, now } = useMosquePrayerClock();
   const [activePrayer, setActivePrayer] = useState<{ name: string; time: string; muezzin: MuezzinId } | null>(null);
   // The browser refused to start the Azan because the page hasn't been tapped since it loaded
   const [soundBlocked, setSoundBlocked] = useState(false);
   // The Azan has played to the end: the popup moves on to the Du'a
   const [azanEnded, setAzanEnded] = useState(false);
+
+  const closePopup = () => {
+    setActivePrayer(null);
+    setSoundBlocked(false);
+    setAzanEnded(false);
+  };
 
   // With the Du'a turned off, the popup closes when the Azan ends
   const onAzanEnded = () => {
@@ -49,45 +51,30 @@ export const AutoAzanHost: React.FC = () => {
     playAzan(undefined, onAzanEnded, muezzin, () => setSoundBlocked(true));
   };
 
-  // Any tap or key press unlocks sound so the automatic Azan is allowed to play later
+  // Any tap or key press unlocks sound so the automatic Azan is allowed to play later;
+  // also warm the offline cache with the user's selected Azan, Iqamah and Du'a MP3s.
   useEffect(() => {
     unlockAudioOnFirstInteraction();
+    precacheSelectedAzanAudio();
   }, []);
 
-  // Follow whichever mosque was last selected anywhere in the app
+  // Reuses the shared 1-second prayer snapshot instead of polling calculateMosquePrayerTimes separately
   useEffect(() => {
-    const syncMosque = () => setSelectedMosque(getSelectedMosque());
-    window.addEventListener(MOSQUE_CHANGE_EVENT, syncMosque);
-    return () => window.removeEventListener(MOSQUE_CHANGE_EVENT, syncMosque);
-  }, []);
+    checkPrayerReminders(prayerData, selectedMosque);
+    const azanSettings = getAzanSettings();
+    const duePrayer = azanSettings.autoAzanEnabled ? getDuePrayer(prayerData) : null;
+    if (!duePrayer || !claimAzanTrigger(`${prayerData.localDateKey}_${duePrayer.name}`)) return;
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const result = calculateMosquePrayerTimes(selectedMosque, new Date());
-      checkPrayerReminders(result, selectedMosque);
-      const azanSettings = getAzanSettings();
-      const duePrayer = azanSettings.autoAzanEnabled ? getDuePrayer(result) : null;
-      if (!duePrayer || !claimAzanTrigger(`${result.localDateKey}_${duePrayer.name}`)) return;
+    const muezzin = getMuezzinForPrayer(azanSettings, duePrayer.name);
+    setActivePrayer({ ...duePrayer, muezzin });
+    startAzan(muezzin);
 
-      const muezzin = getMuezzinForPrayer(azanSettings, duePrayer.name);
-      setActivePrayer({ ...duePrayer, muezzin });
-      startAzan(muezzin);
-
-      const i18n = currentI18n();
-      showNotification(i18n.t('Allahu Akbar • Time for {prayer} Prayer', { prayer: i18n.prayer(duePrayer.name) }), {
-        body: i18n.t('Prayer time has arrived at {mosque} ({suburb}).', { mosque: selectedMosque.name, suburb: selectedMosque.suburb }),
-        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="%23d4af37"/></svg>'
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [selectedMosque]);
-
-  const closePopup = () => {
-    setActivePrayer(null);
-    setSoundBlocked(false);
-    setAzanEnded(false);
-  };
+    const i18n = currentI18n();
+    showNotification(i18n.t('Allahu Akbar • Time for {prayer} Prayer', { prayer: i18n.prayer(duePrayer.name) }), {
+      body: i18n.t('Prayer time has arrived at {mosque} ({suburb}).', { mosque: selectedMosque.name, suburb: selectedMosque.suburb }),
+      icon: './icon-512.png'
+    });
+  }, [now, prayerData, selectedMosque]);
 
   // Azan → Du'a → the Iqamah countdown underneath; after the prayer the screen and the
   // Quran carry on from where they were. The popup also gives way when the Iqamah starts.
@@ -111,6 +98,7 @@ export const AutoAzanHost: React.FC = () => {
       mosque={selectedMosque}
       soundBlocked={soundBlocked}
       azanEnded={azanEnded}
+      tv={tv}
       onTapToPlay={() => {
         // Runs inside the tap, so the browser now allows the chosen voice to play
         if (!activePrayer) return;

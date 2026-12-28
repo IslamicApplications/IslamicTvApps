@@ -8,7 +8,7 @@
  * every existing `text-white`, `bg-white/10` or `text-amber-300` stays readable.
  */
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { Mosque, MOSQUE_CHANGE_EVENT, calculateMosquePrayerTimes, getSelectedMosque } from './utils/prayerTimes';
+import { Mosque, MOSQUE_CHANGE_EVENT, PrayerTimesResult, calculateMosquePrayerTimes, getSelectedMosque } from './utils/prayerTimes';
 
 export type ThemeId = 'timeofday' | 'daynight' | 'obsidian' | 'emerald' | 'sapphire' | 'royal-gold' | 'parchment';
 
@@ -172,8 +172,7 @@ export function nextTheme(current: ThemeId): ThemeId {
   return ids[(ids.indexOf(current) + 1) % ids.length];
 }
 
-function currentPalette(theme: ThemeId, mosque: Mosque): { key: PaletteKey; isRamadan: boolean } {
-  const r = calculateMosquePrayerTimes(mosque, new Date());
+function paletteFromResult(theme: ThemeId, r: PrayerTimesResult): { key: PaletteKey; isRamadan: boolean } {
   const [h, m] = r.localTime24.split(':').map(Number);
   const sunrise = (() => {
     const [, hh, mm, ap] = r.sunrise.match(/(\d+):(\d+) (AM|PM)/) ?? [];
@@ -183,31 +182,40 @@ function currentPalette(theme: ThemeId, mosque: Mosque): { key: PaletteKey; isRa
   return { key: resolvePalette(theme, phase, r.isRamadan), isRamadan: r.isRamadan };
 }
 
+function currentPalette(theme: ThemeId, mosque: Mosque): { key: PaletteKey; isRamadan: boolean } {
+  return paletteFromResult(theme, calculateMosquePrayerTimes(mosque, new Date()));
+}
+
 /**
  * The chosen theme, applied to the whole page (dialogs and pop-ups included).
- * Time-based themes follow the selected mosque's prayer times, checked every 30 s.
+ * Time-based themes follow the selected mosque's prayer times (using the shared
+ * `prayerData` when provided so no duplicate timer is needed).
  */
-export function useAppTheme(): { theme: ThemeId; setTheme: (t: ThemeId) => void; palette: PaletteKey; isRamadan: boolean } {
+export function useAppTheme(prayerData?: PrayerTimesResult): { theme: ThemeId; setTheme: (t: ThemeId) => void; palette: PaletteKey; isRamadan: boolean } {
   const [theme, setThemeState] = useState<ThemeId>(getTheme);
-  const [state, setState] = useState(() => currentPalette(getTheme(), getSelectedMosque()));
+  const [fallbackState, setFallbackState] = useState(() =>
+    prayerData ? paletteFromResult(getTheme(), prayerData) : currentPalette(getTheme(), getSelectedMosque())
+  );
 
   useEffect(() => {
     const sync = () => {
       const t = getTheme();
       setThemeState(t);
-      setState(currentPalette(t, getSelectedMosque()));
+      if (!prayerData) setFallbackState(currentPalette(t, getSelectedMosque()));
     };
-    const timer = setInterval(sync, 30000);
+    const timer = prayerData ? null : setInterval(sync, 30000);
     window.addEventListener(THEME_EVENT, sync);
     window.addEventListener(MOSQUE_CHANGE_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
       window.removeEventListener(THEME_EVENT, sync);
       window.removeEventListener(MOSQUE_CHANGE_EVENT, sync);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [!!prayerData]);
+
+  const state = prayerData ? paletteFromResult(theme, prayerData) : fallbackState;
 
   useLayoutEffect(() => {
     // Screen only: printing (the monthly timetable) keeps the standard colours

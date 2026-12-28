@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Languages, Pause, Play, Repeat, Square, X } from 'lucide-react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, ChevronLeft, ChevronRight, Languages, Moon, Pause, Play, Repeat, Search, Square, X } from 'lucide-react';
 import { ScrollArrows } from './ScrollArrows';
+import { IN_ANDROID_APP } from '../utils/androidApp';
 import {
   BISMILLAH,
   arabicVolume,
@@ -31,6 +32,26 @@ import {
 } from '../utils/quran';
 import { I18n } from '../i18n';
 
+export const SLEEP_TIMER_OPTIONS = [0, 15, 30, 60, 'surah'] as const;
+export type SleepTimerMode = (typeof SLEEP_TIMER_OPTIONS)[number];
+
+export function nextSleepTimer(current: SleepTimerMode): SleepTimerMode {
+  return SLEEP_TIMER_OPTIONS[(SLEEP_TIMER_OPTIONS.indexOf(current) + 1) % SLEEP_TIMER_OPTIONS.length];
+}
+
+/** Filters the 114 surahs by number, English name, meaning, or Arabic name. */
+export function filterSurahs(surahs: Surah[], query: string): Surah[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return surahs;
+  return surahs.filter(
+    (s) =>
+      String(s.n) === q ||
+      s.en.toLowerCase().includes(q) ||
+      s.meaning.toLowerCase().includes(q) ||
+      s.ar.includes(q)
+  );
+}
+
 export interface QuranPlayer {
   settings: QuranSettings;
   updateSettings: (changes: Partial<QuranSettings>) => void;
@@ -47,6 +68,9 @@ export interface QuranPlayer {
   verseCount: number;
   progress: number;
   text: SurahText | null;
+  sleepTimer: SleepTimerMode;
+  sleepRemainingMin: number | null;
+  cycleSleepTimer: () => void;
   /** Starts a surah, from the beginning or from a saved position in it */
   play: (surah?: number, from?: QuranPosition | null) => void;
   /** Carries on from where the recitation was paused or stopped */
@@ -74,6 +98,11 @@ export function useQuranPlayer(): QuranPlayer {
   const [timed, setTimed] = useState(true);
   const [progress, setProgress] = useState(0);
   const [text, setText] = useState<SurahText | null>(null);
+  const [sleepTimer, setSleepTimer] = useState<SleepTimerMode>(0);
+  const [sleepEndsAt, setSleepEndsAt] = useState<number | null>(null);
+  const [sleepRemainingMin, setSleepRemainingMin] = useState<number | null>(null);
+  const sleepTimerRef = useRef<SleepTimerMode>(0);
+  sleepTimerRef.current = sleepTimer;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timingsRef = useRef<VerseTiming[]>([]);
   // A reciter with one file per verse: the files and the one playing (its verse index)
@@ -173,6 +202,23 @@ export function useQuranPlayer(): QuranPlayer {
     setLoading(false);
     setPausedForPrayer(false);
     setError(null);
+    setSleepTimer(0);
+    setSleepEndsAt(null);
+    setSleepRemainingMin(null);
+  }, []);
+
+  const cycleSleepTimer = useCallback(() => {
+    setSleepTimer((current) => {
+      const next = nextSleepTimer(current);
+      if (typeof next === 'number' && next > 0) {
+        setSleepEndsAt(Date.now() + next * 60_000);
+        setSleepRemainingMin(next);
+      } else {
+        setSleepEndsAt(null);
+        setSleepRemainingMin(null);
+      }
+      return next;
+    });
   }, []);
 
   const play = useCallback(
@@ -325,6 +371,10 @@ export function useQuranPlayer(): QuranPlayer {
       // Finished: nothing to carry on from
       loadedRef.current = null;
       saveQuranPosition(null);
+      if (sleepTimerRef.current === 'surah') {
+        stopRef.current();
+        return;
+      }
       if (settingsRef.current.continuous) {
         lastCommandRef.current = { name: '', at: 0 };
         nextRef.current();
@@ -572,6 +622,34 @@ export function useQuranPlayer(): QuranPlayer {
     } catch {}
   }, [active, surah, reciter, toggle, next, previous, stop]);
 
+  // Sleep timer countdown & 5-second gentle fade-out before stopping
+  useEffect(() => {
+    if (!active || !sleepEndsAt) return;
+    const baseVolume = loadedRef.current
+      ? arabicVolume(loadedRef.current.reciter, settingsRef.current.englishAfterVerse)
+      : 1;
+    const tick = () => {
+      const remainingMs = sleepEndsAt - Date.now();
+      if (remainingMs <= 0) {
+        stopRef.current();
+        return;
+      }
+      setSleepRemainingMin(Math.max(1, Math.ceil(remainingMs / 60_000)));
+      if (remainingMs <= 5000) {
+        const fade = Math.max(0, remainingMs / 5000);
+        if (audioRef.current) audioRef.current.volume = baseVolume * fade;
+        if (englishAudioRef.current) englishAudioRef.current.volume = fade;
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => {
+      clearInterval(id);
+      if (audioRef.current) audioRef.current.volume = baseVolume;
+      if (englishAudioRef.current) englishAudioRef.current.volume = 1;
+    };
+  }, [active, sleepEndsAt]);
+
   return {
     settings,
     updateSettings,
@@ -586,6 +664,9 @@ export function useQuranPlayer(): QuranPlayer {
     verseCount: surah.verses,
     progress,
     text,
+    sleepTimer,
+    sleepRemainingMin,
+    cycleSleepTimer,
     play,
     resume,
     toggle,
@@ -611,36 +692,66 @@ export function reciterName(id: number, i18n: I18n): string {
   return i18n.isArabic ? reciter.nameAr : reciter.name;
 }
 
+/** Frequently recited surahs offered as 1-click shortcuts in the Quran picker. */
+export const FREQUENT_SURAHS = [1, 2, 18, 36, 55, 56, 67] as const;
+
+export interface SurahRange {
+  id: 'all' | '1-20' | '21-50' | '51-80' | '81-114';
+  label: string;
+  from: number;
+  to: number;
+}
+
+export const SURAH_RANGES: SurahRange[] = [
+  { id: 'all', label: 'All', from: 1, to: 114 },
+  { id: '1-20', label: '1–20', from: 1, to: 20 },
+  { id: '21-50', label: '21–50', from: 21, to: 50 },
+  { id: '51-80', label: '51–80', from: 51, to: 80 },
+  { id: '81-114', label: '81–114', from: 81, to: 114 }
+];
+
+export function surahsInRange(rangeId: SurahRange['id']): Surah[] {
+  const range = SURAH_RANGES.find((r) => r.id === rangeId) ?? SURAH_RANGES[0];
+  return SURAHS.filter((s) => s.n >= range.from && s.n <= range.to);
+}
+
 /** Verse text sizes, largest first; a long verse steps down until it fits the panel */
 const VERSE_SIZES = [64, 56, 48, 42, 36, 31, 27, 23, 20];
+const PHONE_VERSE_SIZES = [32, 28, 24, 21, 18, 16];
 
 interface QuranNowPlayingProps {
   player: QuranPlayer;
   i18n: I18n;
   showTranslation: boolean;
   onChoose: () => void;
+  /** Native responsive layout on phones instead of CSS-zooming the TV panel */
+  phone?: boolean;
 }
 
 /** Fills the Hadith panel while the Quran is playing: the verse being recited, with controls. */
-export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, showTranslation, onChoose }) => {
+export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, showTranslation, onChoose, phone }) => {
   const { t } = i18n;
   const { surah, text, verseIndex } = player;
   // Without verse timings the verse isn't known: show the surah's name instead
   const arabic = player.timed ? text?.arabic[verseIndex] : undefined;
   const english = player.timed ? text?.english[verseIndex] : undefined;
+  const prevArabic = player.timed && verseIndex > 0 ? text?.arabic[verseIndex - 1] : undefined;
+  const nextArabic = player.timed && text && verseIndex < text.arabic.length - 1 ? text.arabic[verseIndex + 1] : undefined;
   const verseNumber = verseIndex + 1;
   const showBismillah = player.timed && verseIndex === 0 && surah.bismillah && surah.n !== 1;
+  const showContextVerses = !phone && !!arabic && arabic.length < 180 && !showBismillah;
   // English audio (a reading, or after each verse) shows its translation whatever the Hadith language
   const englishAudio = isEnglishReciter(player.settings.reciter) || (player.settings.englishAfterVerse && canAddEnglish(player.settings.reciter));
   const translationShown = (showTranslation || englishAudio) && english && (arabic?.length ?? 0) < 520;
+  const sizes = phone ? PHONE_VERSE_SIZES : VERSE_SIZES;
   const verseAreaRef = useRef<HTMLDivElement>(null);
   const [sizeStep, setSizeStep] = useState(0);
-  useLayoutEffect(() => setSizeStep(0), [arabic, translationShown]);
+  useLayoutEffect(() => setSizeStep(0), [arabic, translationShown, phone]);
   useLayoutEffect(() => {
     const area = verseAreaRef.current;
-    if (area && area.scrollHeight > area.clientHeight + 1 && sizeStep < VERSE_SIZES.length - 1) setSizeStep(sizeStep + 1);
-  }, [sizeStep, arabic, translationShown]);
-  const fontSize = VERSE_SIZES[sizeStep];
+    if (area && area.scrollHeight > area.clientHeight + 1 && sizeStep < sizes.length - 1) setSizeStep(sizeStep + 1);
+  }, [sizeStep, arabic, translationShown, sizes.length]);
+  const fontSize = sizes[Math.min(sizeStep, sizes.length - 1)];
 
   const status = player.error
     ? t(player.error)
@@ -652,43 +763,168 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
     ? t('Paused')
     : null;
 
-  const controlClass = 'p-4 rounded-2xl bg-white/10 hover:bg-white/20 text-white cursor-pointer';
+  if (phone) {
+    const phoneBtn = 'p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/8 active:bg-white/16 text-white transition-colors duration-150 cursor-pointer';
+    return (
+      <div className="bg-[var(--tv-panel)] flex flex-col gap-4 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="inline-flex items-center gap-2 text-emerald-300 text-xs font-medium shrink-0">
+            <BookOpen className="w-4 h-4" strokeWidth={1.5} />
+            <span>{t('Quran Recitation')}</span>
+            {player.playing && (
+              <span className="inline-flex items-end gap-0.5 h-3 ms-0.5" aria-hidden="true">
+                <span className="quran-wave-bar w-0.5 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '0ms' }} />
+                <span className="quran-wave-bar w-0.5 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '180ms' }} />
+                <span className="quran-wave-bar w-0.5 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '340ms' }} />
+              </span>
+            )}
+          </div>
+          <div className="text-end min-w-0">
+            <div className="text-base font-medium text-white truncate">
+              <span className="font-arabic">سورة {surah.ar}</span>
+              {!i18n.isArabic && <bdi className="text-neutral-400 text-xs font-normal"> · {surah.en}</bdi>}
+            </div>
+            <div className="text-xs text-neutral-400 truncate">{reciterName(player.settings.reciter, i18n)}</div>
+          </div>
+        </div>
+
+        <div ref={verseAreaRef} className="min-h-[180px] max-h-[300px] flex flex-col items-center justify-center gap-3 overflow-hidden text-center py-2">
+          {showBismillah && <div className="font-arabic text-xl text-amber-300/90">{BISMILLAH}</div>}
+          {arabic ? (
+            <p dir="rtl" lang="ar" data-latin-digits className="font-arabic leading-[1.8] text-white" style={{ fontSize }}>
+              {arabic} <span className="text-amber-400/80 whitespace-nowrap">﴿{verseNumber.toLocaleString('ar-EG')}﴾</span>
+            </p>
+          ) : (
+            <p className="font-arabic text-3xl text-white/80">سورة {surah.ar}</p>
+          )}
+          {translationShown && (
+            <p dir="ltr" lang="en" className="font-serif text-sm leading-snug text-neutral-300">
+              {english} <span className="text-neutral-500">({surah.n}:{verseNumber})</span>
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <div className="h-1 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full w-full bg-emerald-400 origin-left rtl:origin-right transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ transform: `scaleX(${player.progress})` }}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2 text-xs text-neutral-300">
+            <span>{player.timed && t('Verse {n} of {total}', { n: verseNumber, total: player.verseCount })}</span>
+            {status && <span className={player.error ? 'text-rose-300' : 'text-amber-300'}>{status}</span>}
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button onClick={player.previous} className={phoneBtn} title={t('Previous Surah')} aria-label={t('Previous Surah')}>
+                <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
+              </button>
+              <button
+                onClick={player.toggle}
+                className="p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-emerald-500 active:bg-emerald-400 text-neutral-950 cursor-pointer"
+                title={t(player.playing ? 'Pause' : 'Play')}
+                aria-label={t(player.playing ? 'Pause' : 'Play')}
+              >
+                {player.playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+              </button>
+              <button onClick={player.next} className={phoneBtn} title={t('Next Surah')} aria-label={t('Next Surah')}>
+                <ChevronRight className="w-5 h-5 rtl:rotate-180" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={player.cycleSleepTimer}
+                aria-pressed={player.sleepTimer !== 0}
+                className={`inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer ${
+                  player.sleepTimer !== 0
+                    ? 'bg-amber-500/20 border border-amber-400/40 text-amber-200'
+                    : 'bg-white/8 active:bg-white/16 text-neutral-300'
+                }`}
+                title={t('Sleep Timer')}
+              >
+                <Moon className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>
+                  {player.sleepTimer === 0
+                    ? t('Sleep')
+                    : player.sleepTimer === 'surah'
+                      ? t('End of Surah')
+                      : t('{n} min', { n: player.sleepRemainingMin ?? player.sleepTimer })}
+                </span>
+              </button>
+              <button onClick={onChoose} className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white/10 active:bg-white/20 text-white text-xs font-semibold cursor-pointer">
+                {t('Choose Surah')}
+              </button>
+              <button onClick={player.stop} className={phoneBtn} title={t('Stop and show Hadiths')} aria-label={t('Stop and show Hadiths')}>
+                <Square className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const controlClass = 'p-4 rounded-xl bg-white/8 hover:bg-white/16 text-white transition-colors duration-150 cursor-pointer';
 
   return (
-    <div className="absolute inset-0 z-20 bg-[var(--tv-panel)] backdrop-blur-md flex flex-col px-12 py-9">
+    <div className="absolute inset-0 z-20 bg-[var(--tv-panel)] flex flex-col px-12 py-10">
       <div className="shrink-0 flex items-center justify-between gap-6">
-        <div className="inline-flex items-center gap-3 px-5 py-2 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[22px] font-bold whitespace-nowrap">
-          <BookOpen className="w-6 h-6" />
+        <div className="inline-flex items-center gap-3 text-emerald-300 text-[22px] font-medium whitespace-nowrap">
+          <BookOpen className="w-6 h-6" strokeWidth={1.5} />
           <span>{t('Quran Recitation')}</span>
+          {player.playing && (
+            <span className="inline-flex items-end gap-1 h-4 ms-1" aria-hidden="true">
+              <span className="quran-wave-bar w-1 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '0ms' }} />
+              <span className="quran-wave-bar w-1 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '180ms' }} />
+              <span className="quran-wave-bar w-1 h-full bg-emerald-300 rounded-sm" style={{ animationDelay: '340ms' }} />
+            </span>
+          )}
         </div>
         <div className="text-end min-w-0">
-          <div className="text-[34px] font-bold text-white whitespace-nowrap">
+          <div className="text-[32px] font-medium text-white whitespace-nowrap">
             <span className="font-arabic">سورة {surah.ar}</span>
-            {!i18n.isArabic && <span className="text-neutral-400 text-[24px] font-semibold"> • {surah.en} ({surah.meaning})</span>}
+            {!i18n.isArabic && <bdi className="text-neutral-400 text-[22px] font-normal"> · {surah.en} ({surah.meaning})</bdi>}
           </div>
           <div className="text-[20px] text-neutral-400 truncate">{reciterName(player.settings.reciter, i18n)}</div>
         </div>
       </div>
 
-      <div ref={verseAreaRef} className="flex-1 min-h-0 flex flex-col items-center justify-center gap-6 overflow-hidden text-center py-4">
+      {/* Scripture rests completely still — carried by type and calm space */}
+      <div ref={verseAreaRef} className="flex-1 min-h-0 flex flex-col items-center justify-center gap-5 overflow-hidden text-center py-4">
         {showBismillah && <div className="font-arabic text-[40px] text-amber-300/90">{BISMILLAH}</div>}
-        {arabic ? (
-          <p dir="rtl" lang="ar" data-latin-digits className="font-arabic leading-[1.7] text-white" style={{ fontSize }}>
-            {arabic} <span className="text-amber-400 whitespace-nowrap">﴿{verseNumber.toLocaleString('ar-EG')}﴾</span>
+        {showContextVerses && prevArabic && (
+          <p dir="rtl" lang="ar" data-latin-digits className="font-arabic text-[26px] text-white/20 line-clamp-1 max-w-[90%]">
+            {prevArabic} <span className="text-amber-400/25">﴿{(verseNumber - 1).toLocaleString('ar-EG')}﴾</span>
           </p>
-        ) : (
-          <p className="font-arabic text-[64px] text-white/80">سورة {surah.ar}</p>
         )}
-        {translationShown && (
-          <p dir="ltr" lang="en" className="font-serif leading-snug text-neutral-300 max-w-[95%]" style={{ fontSize: Math.min(28, Math.max(20, fontSize * 0.5)) }}>
-            {english} <span className="text-neutral-500">({surah.n}:{verseNumber})</span>
+        <div className="flex flex-col items-center gap-5 max-w-full">
+          {arabic ? (
+            <p dir="rtl" lang="ar" data-latin-digits className="font-arabic leading-[1.75] text-white" style={{ fontSize }}>
+              {arabic} <span className="text-amber-400/80 whitespace-nowrap">﴿{verseNumber.toLocaleString('ar-EG')}﴾</span>
+            </p>
+          ) : (
+            <p className="font-arabic text-[64px] text-white/80">سورة {surah.ar}</p>
+          )}
+          {translationShown && (
+            <p dir="ltr" lang="en" className="font-serif leading-snug text-neutral-300 max-w-[95%]" style={{ fontSize: Math.min(28, Math.max(20, fontSize * 0.5)) }}>
+              {english} <span className="text-neutral-500">({surah.n}:{verseNumber})</span>
+            </p>
+          )}
+        </div>
+        {showContextVerses && nextArabic && (
+          <p dir="rtl" lang="ar" data-latin-digits className="font-arabic text-[26px] text-white/20 line-clamp-1 max-w-[90%]">
+            {nextArabic} <span className="text-amber-400/25">﴿{(verseNumber + 1).toLocaleString('ar-EG')}﴾</span>
           </p>
         )}
       </div>
 
       <div className="shrink-0 flex flex-col gap-4">
-        <div className="h-2 rounded-full bg-white/10 overflow-hidden" dir="ltr">
-          <div className="h-full bg-emerald-400 transition-[width] duration-500" style={{ width: `${Math.round(player.progress * 1000) / 10}%` }} />
+        <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full w-full bg-emerald-400 origin-left rtl:origin-right transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ transform: `scaleX(${player.progress})` }}
+          />
         </div>
         <div className="flex items-center justify-between gap-6">
           <div className="text-[22px] text-neutral-300 whitespace-nowrap">
@@ -696,23 +932,43 @@ export const QuranNowPlaying: React.FC<QuranNowPlayingProps> = ({ player, i18n, 
             {status && <span className={`${player.timed ? 'ms-4 ' : ''}${player.error ? 'text-rose-300' : 'text-amber-300'}`}>{status}</span>}
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={player.previous} className={controlClass} title={t('Previous Surah')}>
+            <button onClick={player.previous} className={controlClass} title={t('Previous Surah')} aria-label={t('Previous Surah')}>
               <ChevronLeft className="w-7 h-7 rtl:rotate-180" />
             </button>
             <button
               onClick={player.toggle}
               className="p-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 cursor-pointer"
               title={t(player.playing ? 'Pause' : 'Play')}
+              aria-label={t(player.playing ? 'Pause' : 'Play')}
             >
               {player.playing ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7" />}
             </button>
-            <button onClick={player.next} className={controlClass} title={t('Next Surah')}>
+            <button onClick={player.next} className={controlClass} title={t('Next Surah')} aria-label={t('Next Surah')}>
               <ChevronRight className="w-7 h-7 rtl:rotate-180" />
+            </button>
+            <button
+              onClick={player.cycleSleepTimer}
+              aria-pressed={player.sleepTimer !== 0}
+              className={`inline-flex items-center gap-2.5 px-5 py-4 rounded-2xl text-[20px] font-semibold cursor-pointer transition-colors duration-150 ${
+                player.sleepTimer !== 0
+                  ? 'bg-amber-500/20 border border-amber-400/45 text-amber-200'
+                  : 'bg-white/8 hover:bg-white/16 text-neutral-200'
+              }`}
+              title={t('Sleep Timer')}
+            >
+              <Moon className="w-6 h-6" strokeWidth={1.5} />
+              <span>
+                {player.sleepTimer === 0
+                  ? t('Sleep Timer')
+                  : player.sleepTimer === 'surah'
+                    ? t('End of Surah')
+                    : t('{n} min', { n: player.sleepRemainingMin ?? player.sleepTimer })}
+              </span>
             </button>
             <button onClick={onChoose} className="px-5 py-4 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-[20px] font-semibold cursor-pointer">
               {t('Choose Surah')}
             </button>
-            <button onClick={player.stop} className={controlClass} title={t('Stop and show Hadiths')}>
+            <button onClick={player.stop} className={controlClass} title={t('Stop and show Hadiths')} aria-label={t('Stop and show Hadiths')}>
               <Square className="w-7 h-7" />
             </button>
           </div>
@@ -729,20 +985,24 @@ interface QuranDialogProps {
   /** A surah was picked and is starting */
   onPlay: () => void;
   onStop: () => void;
-  /** On a phone (zoomed to its width): fewer surahs a row, and the buttons wrap */
+  /** Native responsive layout on phones */
   phone?: boolean;
 }
 
-/** Remote-friendly picker: reciter, "continue to the next surah", and the 114 surahs. */
+/** Remote-friendly picker: reciter, frequent surahs, range tabs, and the 114 surahs. */
 export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose, onPlay, onStop, phone }) => {
   const { t } = i18n;
   const currentRef = useRef<HTMLButtonElement>(null);
   const { settings } = player;
+  const [rangeId, setRangeId] = useState<SurahRange['id']>('all');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
-    currentRef.current?.focus();
-    currentRef.current?.scrollIntoView({ block: 'center' });
-  }, []);
+    if (!phone) {
+      currentRef.current?.focus();
+      currentRef.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [phone]);
 
   // Where the last recitation of the current surah stopped (e.g. before the app was closed)
   const savedPosition = getQuranPosition();
@@ -756,6 +1016,10 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
   const chooseReciter = (index: number) => {
     player.updateSettings({ reciter: RECITERS[(index + RECITERS.length) % RECITERS.length].id });
   };
+  const visibleSurahs = useMemo(
+    () => (search.trim() ? filterSurahs(SURAHS, search) : surahsInRange(rangeId)),
+    [rangeId, search]
+  );
 
   // Keep the chosen reciter in view in the scrolling row
   useEffect(() => {
@@ -764,29 +1028,51 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [settings.reciter]);
 
+  const startSurah = (n: number) => {
+    player.play(n);
+    onPlay();
+  };
+
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center px-[96px] py-[54px] bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-[1500px] max-h-full flex flex-col rounded-[36px] bg-[var(--tv-dialog)] border border-amber-500/30 p-10 shadow-2xl">
-        <div className="flex items-center justify-between gap-6 pb-6 mb-6 border-b border-white/10">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/85 ${
+        phone ? 'p-3' : 'px-24 py-10'
+      }`}
+    >
+      <div
+        className={`w-full max-h-full flex flex-col bg-[var(--tv-dialog)] border border-white/10 shadow-2xl ${
+          phone ? 'max-w-lg rounded-2xl p-4' : 'max-w-[1500px] rounded-[24px] p-10'
+        }`}
+      >
+        <div className={`shrink-0 flex items-center justify-between gap-4 border-b border-white/10 ${phone ? 'pb-3 mb-3' : 'pb-5 mb-5'}`}>
           <div>
-            <h3 className="font-serif text-[48px] leading-tight font-bold text-white">{t('Quran Recitation')}</h3>
-            <p className="text-[22px] text-neutral-400">{t('Choose a surah to start. It pauses by itself for the Adhan.')}</p>
+            <h3 className={`font-serif leading-tight font-bold text-white ${phone ? 'text-2xl' : 'text-[48px]'}`}>{t('Quran Recitation')}</h3>
+            <p className={`text-neutral-400 ${phone ? 'text-xs' : 'text-[22px]'}`}>{t('Choose a surah to start. It pauses by itself for the Adhan.')}</p>
           </div>
-          <button onClick={onClose} className="p-4 rounded-2xl bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer" title={t('Close')}>
-            <X className="w-8 h-8" />
+          <button
+            onClick={onClose}
+            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2.5 rounded-xl' : 'p-4 rounded-2xl'}`}
+            title={t('Close')}
+            aria-label={t('Close')}
+          >
+            <X className={phone ? 'w-5 h-5' : 'w-8 h-8'} />
           </button>
         </div>
 
-        <div className="flex items-center gap-3 mb-4">
-          <span className="shrink-0 text-[24px] text-neutral-400">{t('Reciter')}</span>
+        {/* Reciter row */}
+        <div className={`shrink-0 flex items-center ${phone ? 'gap-1.5 mb-3' : 'gap-3 mb-4'}`}>
+          {!phone && <span className="shrink-0 text-[24px] text-neutral-400">{t('Reciter')}</span>}
           <button
             onClick={() => chooseReciter(reciterIndex - 1)}
-            className="shrink-0 p-4 rounded-2xl bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer"
+            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2 rounded-xl' : 'p-4 rounded-2xl'}`}
             title={t('Previous reciter')}
+            aria-label={t('Previous reciter')}
           >
-            <ChevronLeft className="w-8 h-8 rtl:rotate-180" />
+            <ChevronLeft className={phone ? 'w-5 h-5 rtl:rotate-180' : 'w-8 h-8 rtl:rotate-180'} />
           </button>
-          <div ref={reciterRowRef} className="flex-1 min-w-0 flex gap-3 overflow-x-auto scroll-smooth p-2 [scrollbar-width:thin]">
+          <div ref={reciterRowRef} className={`flex-1 min-w-0 flex overflow-x-auto scroll-smooth [scrollbar-width:thin] ${phone ? 'gap-2 py-1' : 'gap-3 p-2'}`}>
             {RECITERS.map((r, i) => {
               const selected = i === reciterIndex;
               return (
@@ -794,7 +1080,9 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
                   key={r.id}
                   onClick={() => chooseReciter(i)}
                   aria-pressed={selected}
-                  className={`shrink-0 px-6 py-4 rounded-3xl text-[24px] font-semibold whitespace-nowrap cursor-pointer border ${
+                  className={`shrink-0 font-semibold whitespace-nowrap cursor-pointer border ${
+                    phone ? 'px-3.5 py-2 rounded-xl text-xs' : 'px-6 py-4 rounded-3xl text-[24px]'
+                  } ${
                     selected ? 'bg-amber-500 text-neutral-950 border-amber-400' : 'bg-white/5 hover:bg-white/15 text-white border-white/10'
                   }`}
                 >
@@ -805,25 +1093,28 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
           </div>
           <button
             onClick={() => chooseReciter(reciterIndex + 1)}
-            className="shrink-0 p-4 rounded-2xl bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer"
+            className={`shrink-0 bg-white/10 hover:bg-white/20 text-neutral-200 cursor-pointer ${phone ? 'p-2 rounded-xl' : 'p-4 rounded-2xl'}`}
             title={t('Next reciter')}
+            aria-label={t('Next reciter')}
           >
-            <ChevronRight className="w-8 h-8 rtl:rotate-180" />
+            <ChevronRight className={phone ? 'w-5 h-5 rtl:rotate-180' : 'w-8 h-8 rtl:rotate-180'} />
           </button>
         </div>
 
-        <div className={`flex items-center gap-4 mb-6 ${phone ? 'flex-wrap' : ''}`}>
+        {/* Playback options */}
+        <div className={`shrink-0 flex items-center flex-wrap ${phone ? 'gap-2 mb-3' : 'gap-4 mb-4'}`}>
           <button
             onClick={() => player.updateSettings({ continuous: !settings.continuous })}
             aria-pressed={settings.continuous}
-            className={`flex items-center gap-3 px-7 py-5 rounded-3xl text-[24px] font-semibold cursor-pointer ${
+            className={`flex items-center font-semibold cursor-pointer ${
+              phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px]'
+            } ${
               settings.continuous ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-white/5 text-neutral-300 border border-white/10'
             }`}
           >
-            <Repeat className="w-7 h-7" />
+            <Repeat className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
             <span>{t(settings.continuous ? 'Continue to the next surah' : 'Stop after this surah')}</span>
           </button>
-          {/* Always shown, greyed out (and skipped by the remote) for a reciter it can't follow */}
           {(() => {
             const available = canAddEnglish(settings.reciter);
             const on = available && settings.englishAfterVerse;
@@ -835,26 +1126,53 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
                 onClick={() => player.updateSettings({ englishAfterVerse: !settings.englishAfterVerse })}
                 disabled={!available}
                 aria-pressed={on}
-                className={`flex items-center gap-3 px-7 py-5 rounded-3xl text-[24px] font-semibold whitespace-nowrap ${
+                className={`flex items-center font-semibold ${
+                  phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px] whitespace-nowrap'
+                } ${
                   !available
                     ? 'bg-white/5 text-neutral-500 border border-white/5 opacity-60 cursor-not-allowed'
                     : on ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer' : 'bg-white/5 text-neutral-300 border border-white/10 cursor-pointer'
                 }`}
               >
-                <Languages className="w-7 h-7" />
+                <Languages className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
                 <span>{label}</span>
               </button>
             );
           })()}
+          <button
+            onClick={player.cycleSleepTimer}
+            aria-pressed={player.sleepTimer !== 0}
+            className={`flex items-center font-semibold cursor-pointer ${
+              phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px]'
+            } ${
+              player.sleepTimer !== 0
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
+                : 'bg-white/5 text-neutral-300 border border-white/10'
+            }`}
+          >
+            <Moon className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} strokeWidth={1.5} />
+            <span>
+              {t('Sleep Timer')}:{' '}
+              <span className="text-white">
+                {player.sleepTimer === 0
+                  ? t('Off')
+                  : player.sleepTimer === 'surah'
+                    ? t('End of Surah')
+                    : t('{n} min', { n: player.sleepRemainingMin ?? player.sleepTimer })}
+              </span>
+            </span>
+          </button>
           {!player.active && saved && (
             <button
               onClick={() => {
                 player.resume();
                 onPlay();
               }}
-              className="flex items-center gap-3 px-7 py-5 rounded-3xl bg-amber-500/20 text-amber-200 border border-amber-500/40 text-[24px] font-semibold cursor-pointer whitespace-nowrap"
+              className={`flex items-center bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold cursor-pointer ${
+                phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px] whitespace-nowrap'
+              }`}
             >
-              <Play className="w-6 h-6" />
+              <Play className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
               <span>
                 {hasVerseTimings(saved.reciter)
                   ? t('Continue {surah} from verse {n}', {
@@ -871,45 +1189,122 @@ export const QuranDialog: React.FC<QuranDialogProps> = ({ player, i18n, onClose,
           {player.active && (
             <button
               onClick={onStop}
-              className="flex items-center gap-3 px-7 py-5 rounded-3xl bg-rose-500/20 text-rose-200 border border-rose-500/40 text-[24px] font-semibold cursor-pointer"
+              className={`flex items-center bg-rose-500/20 text-rose-200 border border-rose-500/40 font-semibold cursor-pointer ${
+                phone ? 'gap-2 px-3 py-2 min-h-[40px] rounded-xl text-xs' : 'gap-3 px-6 py-3.5 rounded-2xl text-[22px]'
+              }`}
             >
-              <Square className="w-6 h-6" />
+              <Square className={phone ? 'w-4 h-4 shrink-0' : 'w-6 h-6 shrink-0'} />
               <span>{t('Stop')}</span>
             </button>
           )}
         </div>
 
-        <div className="flex gap-4 min-h-0">
-        <div ref={surahListRef} data-tv-center-focus className={`flex-1 grid ${phone ? 'grid-cols-3' : 'grid-cols-6'} gap-3 overflow-y-auto p-2`}>
-          {SURAHS.map((s) => {
-            const selected = s.n === chosenSurah;
-            // Greyed out (and skipped by the remote) when the reciter hasn't recited it
-            const available = hasSurah(settings.reciter, s.n);
-            return (
-              <button
-                key={s.n}
-                ref={selected ? currentRef : undefined}
-                onClick={() => {
-                  player.play(s.n);
-                  onPlay();
-                }}
-                disabled={!available}
-                className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-start border ${
-                  !available
-                    ? 'bg-white/5 text-neutral-500 border-white/5 opacity-40 cursor-not-allowed'
-                    : selected ? 'bg-amber-500 text-neutral-950 border-amber-400 cursor-pointer' : 'bg-white/5 hover:bg-white/15 text-white border-white/10 cursor-pointer'
-                }`}
-              >
-                <span className={`shrink-0 w-11 text-[20px] font-mono font-bold ${selected ? 'text-neutral-900' : 'text-amber-400'}`}>{s.n}</span>
-                <span className="min-w-0">
-                  <span className="block font-arabic text-[26px] leading-tight">{s.ar}</span>
-                  {!i18n.isArabic && <span className={`block text-[16px] truncate ${selected ? 'text-neutral-800' : 'text-neutral-400'}`}>{s.en}</span>}
-                </span>
-              </button>
-            );
-          })}
+        {/* Surah search (browsers & phones) */}
+        {!IN_ANDROID_APP && (
+          <div className={`shrink-0 relative ${phone ? 'mb-2.5' : 'mb-3.5'}`}>
+            <Search className={`pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 text-neutral-400 ${phone ? 'w-4 h-4' : 'w-5 h-5'}`} />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('Search surah by name or number…')}
+              className={`w-full bg-white/5 border border-white/15 text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-400 ${
+                phone ? 'ps-10 pe-3 py-2 rounded-xl text-sm' : 'ps-12 pe-4 py-2.5 rounded-2xl text-[20px]'
+              }`}
+            />
+          </div>
+        )}
+
+        {/* Frequent Surahs quick-jump & Surah range tabs */}
+        <div className={`shrink-0 flex flex-wrap items-center justify-between gap-2 ${phone ? 'mb-2.5' : 'mb-4'}`}>
+          <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            <span className={`shrink-0 text-neutral-400 font-medium ${phone ? 'text-[11px] me-1' : 'text-[18px] me-2'}`}>
+              {t('Quick jump')}
+            </span>
+            {FREQUENT_SURAHS.map((n) => {
+              const s = SURAHS[n - 1];
+              const available = hasSurah(settings.reciter, n);
+              return (
+                <button
+                  key={n}
+                  disabled={!available}
+                  onClick={() => startSurah(n)}
+                  className={`shrink-0 border font-semibold whitespace-nowrap ${
+                    phone ? 'px-2.5 py-1.5 rounded-lg text-xs' : 'px-4 py-2 rounded-xl text-[20px]'
+                  } ${
+                    !available
+                      ? 'bg-white/5 text-neutral-500 border-white/5 opacity-40 cursor-not-allowed'
+                      : 'bg-amber-500/10 hover:bg-amber-500/25 text-amber-200 border-amber-500/30 cursor-pointer'
+                  }`}
+                >
+                  <span className="font-arabic">{s.ar}</span>
+                  {!i18n.isArabic && <span className="ms-1.5 text-neutral-300 font-normal">{s.en}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {SURAH_RANGES.map((r) => {
+              const active = r.id === rangeId;
+              return (
+                <button
+                  key={r.id}
+                  onClick={() => {
+                    setRangeId(r.id);
+                    surahListRef.current?.scrollTo({ top: 0 });
+                  }}
+                  aria-pressed={active}
+                  className={`border font-semibold whitespace-nowrap cursor-pointer ${
+                    phone ? 'px-2.5 py-1.5 rounded-lg text-[11px]' : 'px-4 py-2 rounded-xl text-[18px]'
+                  } ${
+                    active ? 'bg-amber-500 text-neutral-950 border-amber-400' : 'bg-white/5 hover:bg-white/15 text-neutral-300 border-white/10'
+                  }`}
+                >
+                  {r.id === 'all' ? t('All') : r.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <ScrollArrows listRef={surahListRef} t={t} />
+
+        <div className="flex gap-4 flex-1 min-h-0">
+          <div
+            ref={surahListRef}
+            data-tv-center-focus
+            className={`flex-1 grid overflow-y-auto ${phone ? 'grid-cols-2 gap-2 p-0.5' : 'grid-cols-6 gap-3 p-2'}`}
+          >
+            {visibleSurahs.length === 0 ? (
+              <div className={`col-span-full text-center text-neutral-400 py-8 ${phone ? 'text-sm' : 'text-[24px]'}`}>
+                {t('No surahs match your search')}
+              </div>
+            ) : visibleSurahs.map((s) => {
+              const selected = s.n === chosenSurah;
+              // Greyed out (and skipped by the remote) when the reciter hasn't recited it
+              const available = hasSurah(settings.reciter, s.n);
+              return (
+                <button
+                  key={s.n}
+                  ref={selected ? currentRef : undefined}
+                  onClick={() => startSurah(s.n)}
+                  disabled={!available}
+                  className={`flex items-center text-start border ${
+                    phone ? 'gap-2.5 px-3 py-2.5 rounded-xl' : 'gap-3 px-4 py-3 rounded-2xl'
+                  } ${
+                    !available
+                      ? 'bg-white/5 text-neutral-500 border-white/5 opacity-40 cursor-not-allowed'
+                      : selected ? 'bg-amber-500 text-neutral-950 border-amber-400 cursor-pointer' : 'bg-white/5 hover:bg-white/15 text-white border-white/10 cursor-pointer'
+                  }`}
+                >
+                  <span className={`shrink-0 font-mono font-bold ${phone ? 'w-7 text-xs' : 'w-11 text-[20px]'} ${selected ? 'text-neutral-900' : 'text-amber-400'}`}>{s.n}</span>
+                  <span className="min-w-0">
+                    <span className={`block font-arabic leading-tight ${phone ? 'text-lg' : 'text-[26px]'}`}>{s.ar}</span>
+                    {!i18n.isArabic && <span className={`block truncate ${phone ? 'text-xs' : 'text-[16px]'} ${selected ? 'text-neutral-800' : 'text-neutral-400'}`}>{s.en}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {!phone && visibleSurahs.length > 24 && <ScrollArrows listRef={surahListRef} t={t} />}
         </div>
       </div>
     </div>

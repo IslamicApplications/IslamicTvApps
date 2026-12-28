@@ -4,6 +4,8 @@ import { IqamaPrayer } from '../utils/awqat';
 import { I18n } from '../i18n';
 import { AzanSettings } from '../utils/azanAudio';
 import { BACK_PRIORITY, useBackHandler } from '../hooks/useBackHandler';
+import { IslamicPattern } from './IslamicPattern';
+import { PrayerIcon } from './PrayerIcon';
 
 const PRAYERS: IqamaPrayer[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
@@ -11,7 +13,7 @@ const PRAYERS: IqamaPrayer[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const PRAYER_MINUTES: Record<IqamaPrayer, number> = { Fajr: 12, Dhuhr: 7, Asr: 7, Maghrib: 10, Isha: 15 };
 
 export type PrayerPhase =
-  | { kind: 'countdown'; prayer: IqamaPrayer; secondsLeft: number; key: string }
+  | { kind: 'countdown'; prayer: IqamaPrayer; secondsLeft: number; totalSeconds: number; key: string }
   | { kind: 'praying'; prayer: IqamaPrayer; key: string };
 
 /**
@@ -26,7 +28,13 @@ export function getPrayerPhase(prayerData: PrayerTimesResult, minutesNow: number
     const iqama = prayerData.iqamaMinutes[prayer];
     if (iqama === undefined || iqama <= adhan) continue;
     if (minutesNow >= adhan && minutesNow < iqama) {
-      return { kind: 'countdown', prayer, secondsLeft: Math.ceil((iqama - minutesNow) * 60), key: `${prayerData.localDateKey}-${prayer}-countdown` };
+      return {
+        kind: 'countdown',
+        prayer,
+        secondsLeft: Math.ceil((iqama - minutesNow) * 60),
+        totalSeconds: Math.max(1, Math.round((iqama - adhan) * 60)),
+        key: `${prayerData.localDateKey}-${prayer}-countdown`
+      };
     }
     if (minutesNow >= iqama && minutesNow < iqama + PRAYER_MINUTES[prayer]) {
       return { kind: 'praying', prayer, key: `${prayerData.localDateKey}-${prayer}-praying` };
@@ -67,7 +75,7 @@ interface PrayerPhaseOverlayProps {
   phase: PrayerPhase;
   i18n: I18n;
   onDismiss: () => void;
-  /** On a phone (zoomed to its width): digits that fit, and "Tap to hide" */
+  /** Native responsive layout on phones */
   phone?: boolean;
 }
 
@@ -95,11 +103,15 @@ export const PrayerPhaseOverlay: React.FC<PrayerPhaseOverlayProps> = ({ phase, i
     return (
       <div
         onClick={onDismiss}
-        className="fixed inset-0 z-[80] bg-black/95 flex flex-col items-center justify-center gap-6 text-neutral-500 cursor-pointer"
+        className={`fixed inset-0 z-[80] bg-black/95 flex flex-col items-center justify-center text-center px-6 text-neutral-500 cursor-pointer ${
+          phone ? 'gap-3' : 'gap-6'
+        }`}
       >
-        <div className="font-serif text-[64px] font-bold text-neutral-400">{t('{prayer} Prayer', { prayer: i18n.prayer(phase.prayer) })}</div>
-        <div className="text-[36px]">{t('Prayer in progress')}</div>
-        <div className="text-[22px] text-neutral-600">{t('Please silence your phone')}</div>
+        <div className={`font-serif font-bold text-neutral-400 ${phone ? 'text-4xl' : 'text-[64px]'}`}>
+          {t('{prayer} Prayer', { prayer: i18n.prayer(phase.prayer) })}
+        </div>
+        <div className={phone ? 'text-xl' : 'text-[36px]'}>{t('Prayer in progress')}</div>
+        <div className={`text-neutral-600 ${phone ? 'text-sm' : 'text-[22px]'}`}>{t('Please silence your phone')}</div>
       </div>
     );
   }
@@ -108,18 +120,77 @@ export const PrayerPhaseOverlay: React.FC<PrayerPhaseOverlayProps> = ({ phase, i
   const seconds = String(phase.secondsLeft % 60).padStart(2, '0');
   const lastMinute = phase.secondsLeft <= 60;
 
+  // Depleting circular countdown ring
+  const ratio = Math.max(0, Math.min(1, phase.secondsLeft / Math.max(1, phase.totalSeconds)));
+  const ringSize = phone ? 280 : 540;
+  const strokeWidth = phone ? 8 : 12;
+  const radius = (ringSize - strokeWidth * 2) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - ratio);
+
   return (
     <div
       onClick={onDismiss}
-      className="fixed inset-0 z-[80] bg-(--s0)/95 backdrop-blur-sm flex flex-col items-center justify-center gap-8 text-white cursor-pointer"
+      className={`fixed inset-0 z-[80] bg-(--s0)/96 flex flex-col items-center justify-center text-center px-6 text-white cursor-pointer overflow-hidden ${
+        phone ? 'gap-4' : 'gap-6'
+      }`}
     >
-      <div className="font-serif text-[72px] font-bold text-amber-300">{t('{prayer} Prayer', { prayer: i18n.prayer(phase.prayer) })}</div>
-      <div className="text-[44px] text-neutral-300">{t('Iqamah in')}</div>
-      <div dir="ltr" className={`font-mono font-extrabold leading-none ${lastMinute ? 'text-emerald-300 animate-pulse' : 'text-white'} ${phone ? 'text-[190px]' : 'text-[260px]'}`}>
-        {minutes}:{seconds}
+      <IslamicPattern opacity={6} />
+
+      <div className="relative z-10 flex items-center gap-3">
+        <PrayerIcon prayer={phase.prayer} className={`${phone ? 'w-7 h-7' : 'w-10 h-10'} text-amber-300`} />
+        <div className={`font-serif font-medium text-amber-300 ${phone ? 'text-4xl' : 'text-[64px]'}`}>
+          {t('{prayer} Prayer', { prayer: i18n.prayer(phase.prayer) })}
+        </div>
       </div>
-      <div className="text-[36px] text-neutral-300">{t(lastMinute ? 'Please straighten the rows' : 'Please silence your phone')}</div>
-      <div className="text-[22px] text-neutral-500">{t(phone ? 'Tap to hide' : 'Press any key to hide')}</div>
+
+      {/* Ceremonial depleting SVG ring framing the countdown */}
+      <div className="relative z-10 flex items-center justify-center" style={{ width: ringSize, height: ringSize }}>
+        <svg className="absolute inset-0 -rotate-90" width={ringSize} height={ringSize} aria-hidden="true">
+          <circle
+            cx={ringSize / 2}
+            cy={ringSize / 2}
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            className="text-white/10"
+          />
+          <circle
+            cx={ringSize / 2}
+            cy={ringSize / 2}
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            className={`transition-[stroke-dashoffset,color] duration-700 ease-linear ${
+              lastMinute ? 'text-emerald-400' : 'text-amber-400'
+            }`}
+          />
+        </svg>
+
+        <div className="relative z-10 flex flex-col items-center">
+          <div className={`text-neutral-400 font-normal ${phone ? 'text-lg mb-1' : 'text-[32px] mb-2'}`}>{t('Iqamah in')}</div>
+          <div
+            dir="ltr"
+            className={`font-sans tabular-nums font-medium leading-none tracking-tight ${
+              lastMinute ? 'text-emerald-300' : 'text-white'
+            } ${phone ? 'text-[80px]' : 'text-[176px]'}`}
+          >
+            {minutes}:{seconds}
+          </div>
+        </div>
+      </div>
+
+      <div className={`relative z-10 text-neutral-300 font-normal ${phone ? 'text-lg' : 'text-[32px]'}`}>
+        {t(lastMinute ? 'Please straighten the rows' : 'Please silence your phone')}
+      </div>
+      <div className={`relative z-10 text-neutral-500 ${phone ? 'text-sm' : 'text-[20px]'}`}>
+        {t(phone ? 'Tap to hide' : 'Press any key to hide')}
+      </div>
     </div>
   );
 };

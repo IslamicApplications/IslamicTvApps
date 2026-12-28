@@ -12,7 +12,7 @@ export const RamadanAccent: React.FC<{ size?: 'sm' | 'tv'; className?: string }>
       height={px}
       role="img"
       aria-label={t('Ramadan Mubarak')}
-      className={`shrink-0 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.35)] ${className}`}
+      className={`shrink-0 text-amber-300 ${className}`}
     >
       <title>{t('Ramadan Mubarak')}</title>
       {/* Crescent */}

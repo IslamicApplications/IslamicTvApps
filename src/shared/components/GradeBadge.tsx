@@ -33,13 +33,13 @@ export const GradeBadge: React.FC<GradeBadgeProps> = ({ hadith, size = 'sm', sho
         : CircleAlert;
   const sizing =
     size === 'tv'
-      ? 'gap-2.5 px-4 py-1.5 rounded-xl text-[22px] [&_svg]:w-6 [&_svg]:h-6'
-      : 'gap-1.5 px-2.5 py-0.5 rounded-full text-xs [&_svg]:w-3.5 [&_svg]:h-3.5';
+      ? 'gap-2 px-3 py-1 rounded-lg text-[20px] [&_svg]:w-5 [&_svg]:h-5'
+      : 'gap-1.5 px-2 py-0.5 rounded-md text-xs [&_svg]:w-3.5 [&_svg]:h-3.5';
 
   return (
     <span
       title={`${grade.label} — ${grade.by}`}
-      className={`inline-flex items-center border font-sans font-semibold whitespace-nowrap ${sizing} ${TONES[grade.category]}`}
+      className={`inline-flex items-center border font-sans font-medium whitespace-nowrap ${sizing} ${TONES[grade.category]}`}
     >
       <Icon />
       <span>{grade.label}</span>

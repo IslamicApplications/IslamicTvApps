@@ -9,10 +9,16 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='128' fill='%230b0d13'/><path d='M256 60 L315 200 L465 200 L345 290 L390 430 L256 340 L122 430 L167 290 L47 200 L197 200 Z' fill='%23d4af37'/><circle cx='256' cy='256' r='90' fill='%230b0d13'/><circle cx='256' cy='256' r='60' fill='%23d4af37' fill-opacity='0.3'/></svg>",
+      "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ],
   "scope": "./"

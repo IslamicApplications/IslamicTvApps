@@ -6,41 +6,35 @@ interface AppLogoProps {
   glow?: boolean;
 }
 
-export const AppLogo: React.FC<AppLogoProps> = ({ className = '', size = 40, glow = true }) => {
+export const AppLogo: React.FC<AppLogoProps> = ({ className = '', size = 40 }) => {
   return (
     <div
       className={`relative inline-flex items-center justify-center select-none ${className}`}
       style={{ width: size, height: size }}
     >
-      {glow && (
-        <div
-          className="absolute inset-0 rounded-2xl bg-amber-500/20 blur-md pointer-events-none animate-pulse"
-          style={{ width: size, height: size }}
-        />
-      )}
       <svg
         viewBox="0 0 100 100"
-        className="w-full h-full relative z-10 drop-shadow-md"
+        className="w-full h-full relative z-10"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
           <linearGradient id="logoBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#181f33" />
-            <stop offset="50%" stop-color="#0a0d17" />
-            <stop offset="100%" stop-color="#04060a" />
+            <stop offset="0%" stopColor="#181f33" />
+            <stop offset="50%" stopColor="#0a0d17" />
+            <stop offset="100%" stopColor="#04060a" />
           </linearGradient>
 
           <linearGradient id="logoGold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fff4b8" />
-            <stop offset="35%" stop-color="#fbbf24" />
-            <stop offset="70%" stop-color="#d97706" />
-            <stop offset="100%" stop-color="#92400e" />
+            <stop offset="0%" stopColor="#fff4b8" />
+            <stop offset="35%" stopColor="#fbbf24" />
+            <stop offset="70%" stopColor="#d97706" />
+            <stop offset="100%" stopColor="#92400e" />
           </linearGradient>
 
           <linearGradient id="logoEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#34d399" />
-            <stop offset="100%" stop-color="#059669" />
+            <stop offset="0%" stopColor="#34d399" />
+            <stop offset="100%" stopColor="#059669" />
           </linearGradient>
         </defs>
 

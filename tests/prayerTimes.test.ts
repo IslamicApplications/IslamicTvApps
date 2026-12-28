@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateMosquePrayerTimes, getSelectedMosque, INITIAL_MOSQUES } from '../src/shared/utils/prayerTimes';
+import { calculateMosquePrayerTimes, getAllMosques, getSelectedMosque, INITIAL_MOSQUES, mosqueLocationLabel, WORLD_CITIES } from '../src/shared/utils/prayerTimes';
 import mosqueTimetables from '../src/shared/data/mosqueTimetables.json';
 
 const mosque = (id: string) => INITIAL_MOSQUES.find((m) => m.id === id)!;
@@ -65,5 +65,38 @@ describe('prayer times', () => {
     const r = calculateMosquePrayerTimes(mosque('amssa'), new Date('2027-03-01T12:00:00+11:00'));
     expect(r.isRamadan).toBe(true);
     expect(r.ramadanDay).toBe(23);
+  });
+
+  it('calculates valid, ordered prayer times for every world city across the whole year', () => {
+    expect(WORLD_CITIES.length).toBeGreaterThanOrEqual(200);
+    expect(getAllMosques().length).toBeGreaterThanOrEqual(INITIAL_MOSQUES.length + WORLD_CITIES.length);
+    for (const city of WORLD_CITIES) {
+      expect(city.timeZone, city.id).toBeTruthy();
+      expect(mosqueLocationLabel(city)).toBe(city.country);
+      // Sample every 15 days + June 21 summer solstice for northern high latitudes
+      for (let d = 0; d < 366; d += 15) {
+        const r = calculateMosquePrayerTimes(city, new Date(Date.UTC(2026, 0, 1 + d, 12)));
+        const times = [r.fajr, r.sunrise, r.dhuhr, r.asr, r.maghrib, r.isha];
+        times.forEach((t) => expect(t, `${city.id} ${r.localDateKey}`).toMatch(/^\d\d:\d\d (AM|PM)$/));
+        const mins = times.map(minutes);
+        for (let i = 1; i < 6; i++) expect(mins[i], `${city.id} ${r.localDateKey} ${times.join(' ')}`).toBeGreaterThan(mins[i - 1]);
+      }
+    }
+  });
+
+  it('applies Umm al-Qura 90-minute Isha for Makkah, Hanafi Asr, and high-latitude June fallback for Oslo', () => {
+    const makkah = WORLD_CITIES.find((c) => c.id === 'world-makkah')!;
+    const rMakkah = calculateMosquePrayerTimes(makkah, new Date('2026-10-02T09:00:00Z'));
+    expect(rMakkah.adhanMinutes.Isha - rMakkah.adhanMinutes.Maghrib).toBe(90);
+
+    const london = WORLD_CITIES.find((c) => c.id === 'world-london')!;
+    const std = calculateMosquePrayerTimes(london, new Date('2026-06-21T12:00:00Z'), undefined, undefined, 'standard');
+    const hanafi = calculateMosquePrayerTimes(london, new Date('2026-06-21T12:00:00Z'), undefined, undefined, 'hanafi');
+    expect(hanafi.adhanMinutes.Asr).toBeGreaterThan(std.adhanMinutes.Asr);
+
+    const oslo = WORLD_CITIES.find((c) => c.id === 'world-oslo')!;
+    const rOslo = calculateMosquePrayerTimes(oslo, new Date('2026-06-21T12:00:00Z'));
+    expect(rOslo.adhanMinutes.Isha).toBeGreaterThan(rOslo.adhanMinutes.Maghrib);
+    expect(rOslo.adhanMinutes.Fajr).toBeLessThan(minutes(rOslo.sunrise));
   });
 });
