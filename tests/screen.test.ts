@@ -1,46 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addAnnouncement, ANNOUNCEMENT_KINDS, currentAnnouncements, getAnnouncements, KIND_LABELS, lastDay, removeAnnouncement, TEXT_MAX } from '../src/shared/utils/announcements';
 import { readSyncStatus, syncNote } from '../src/shared/utils/syncStatus';
 import { getSunSlide, isSunSlideTurn, saveSunSlide } from '../src/shared/utils/tvSettings';
 import { AR } from '../src/shared/i18n.ar';
 
 beforeEach(() => localStorage.clear());
-
-describe('mosque announcements', () => {
-  const today = '2026-12-28';
-
-  it('show until the end of their last day, then disappear', () => {
-    expect(lastDay(today, 1)).toBe(today);
-    expect(lastDay(today, 7)).toBe('2027-01-03');
-    addAnnouncement({ kind: 'class', text: 'Tajweed', after: 'Isha', until: lastDay(today, 3) }, today);
-    const shown = (day: string) => currentAnnouncements(getAnnouncements(), day).length;
-    expect([shown(today), shown('2026-12-30'), shown('2026-12-31')]).toEqual([1, 1, 0]);
-  });
-
-  it('put a Janazah first, and keep one without an end until it is removed', () => {
-    const notice = addAnnouncement({ kind: 'notice', text: 'Car park closed', after: null, until: null }, today)!;
-    addAnnouncement({ kind: 'janazah', text: '', after: 'Dhuhr', until: today }, today);
-    expect(currentAnnouncements(getAnnouncements(), today).map((a) => a.kind)).toEqual(['janazah', 'notice']);
-    expect(currentAnnouncements(getAnnouncements(), '2030-01-01').map((a) => a.id)).toEqual([notice.id]);
-    removeAnnouncement(notice.id);
-    expect(getAnnouncements().map((a) => a.kind)).toEqual(['janazah']);
-  });
-
-  it('forget the ones that are over when another is added, and ignore empty or damaged ones', () => {
-    addAnnouncement({ kind: 'notice', text: 'Old', after: null, until: '2026-12-01' }, '2026-12-01');
-    expect(addAnnouncement({ kind: 'notice', text: '   ', after: null, until: null }, today)).toBeNull();
-    addAnnouncement({ kind: 'notice', text: 'x'.repeat(200), after: null, until: null }, today);
-    expect(getAnnouncements().map((a) => a.text.length)).toEqual([TEXT_MAX]);
-    localStorage.setItem('daily_hadith_announcements_v1', '[{"id":"1","kind":"advert","text":"x"},null,5]');
-    expect(getAnnouncements()).toEqual([]);
-    localStorage.setItem('daily_hadith_announcements_v1', '{broken');
-    expect(getAnnouncements()).toEqual([]);
-  });
-
-  it('have an Arabic name for every kind', () => {
-    expect(ANNOUNCEMENT_KINDS.filter((k) => !(KIND_LABELS[k] in AR))).toEqual([]);
-  });
-});
 
 describe('note about old prayer times', () => {
   const at = (checked: string, data: string, shown: string, today: string) => syncNote({ checked, data }, shown, today);

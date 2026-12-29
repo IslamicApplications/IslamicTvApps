@@ -24,6 +24,7 @@ export function TvApp() {
   const leaveHint = useLeaveHint();
   // A phone gets its own layout at the phone's own size, instead of the TV screen shrunk to a third
   const { phone, width } = usePhone();
+  const [azanOpen, setAzanOpen] = useState(false);
 
   useEffect(() => {
     if (!hasStarted) startButtonRef.current?.focus();
@@ -47,8 +48,8 @@ export function TvApp() {
   if (phone) {
     return hasStarted ? (
       <>
-        <SmartTvDisplayView phoneMenuZoom={phoneMenuZoom(width)} />
-        <AutoAzanHost />
+        <SmartTvDisplayView phoneMenuZoom={phoneMenuZoom(width)} azanOpen={azanOpen} />
+        <AutoAzanHost onOpenChange={setAzanOpen} />
       </>
     ) : (
       <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 px-6 bg-[#06080e] text-white text-center">
@@ -72,8 +73,8 @@ export function TvApp() {
     <TvStage>
       {hasStarted ? (
         <>
-          <SmartTvDisplayView />
-          <AutoAzanHost tv />
+          <SmartTvDisplayView azanOpen={azanOpen} />
+          <AutoAzanHost tv onOpenChange={setAzanOpen} />
           {/* The Android app's first Back on the prayer times (a second one leaves) */}
           {leaveHint && (
             <div role="status" className="fixed bottom-24 inset-x-0 z-[90] flex justify-center pointer-events-none">

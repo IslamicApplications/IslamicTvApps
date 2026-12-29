@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Play, RotateCw, Square, Sun } from 'lucide-react';
 import { I18n } from '../../i18n';
 import { Mosque, PrayerTimesResult, mosqueDisplayName, mosqueLocationLabel } from '../../utils/prayerTimes';
-import { SUN_MARKS, SunMarkName } from '../../utils/sunPath';
+import { SUN_MARKS, SunDay, SunMarkName } from '../../utils/sunPath';
 import { PrayerIcon } from '../PrayerIcon';
 import { SunTarget } from './sunPathScene';
 import { SunPathHandle, SunPathView, useSunTimes } from './SunPathView';
@@ -31,6 +31,11 @@ export const SUN_MEANINGS: Record<SunMarkName | 'AsrHanafi', string> = {
   Isha: 'Begins when the evening twilight has faded from the sky.'
 };
 
+/** ... at this mosque, whose Asr may be the Hanafi one */
+export function sunMeaning(day: Pick<SunDay, 'asrShadow'>, name: SunMarkName): string {
+  return SUN_MEANINGS[name === 'Asr' && day.asrShadow === 2 ? 'AsrHanafi' : name];
+}
+
 export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, prayerData, phone, slideOn, onToggleSlide, onClose }) => {
   const { t } = i18n;
   const viewRef = useRef<SunPathHandle>(null);
@@ -49,7 +54,7 @@ export const SunPathDialog: React.FC<SunPathDialogProps> = ({ i18n, mosque, pray
   };
 
   const meaningOf: SunMarkName = SUN_MARKS.find((name) => name === target) ?? next;
-  const meaning = SUN_MEANINGS[meaningOf === 'Asr' && day.asrShadow === 2 ? 'AsrHanafi' : meaningOf];
+  const meaning = sunMeaning(day, meaningOf);
   const playing = target === 'play';
 
   const control = `inline-flex items-center justify-center gap-2.5 font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${

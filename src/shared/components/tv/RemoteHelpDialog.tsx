@@ -17,7 +17,6 @@ const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'A', label: 'Morning & evening Adhkar' },
   { keys: 'K', label: 'Qibla direction' },
   { keys: 'P', label: 'Sun path' },
-  { keys: 'N', label: 'Announcements' },
   { keys: 'W', label: 'Wall-clock mode' },
   { keys: 'T', label: 'Switch theme' },
   { keys: 'B', label: 'Screen brightness' },

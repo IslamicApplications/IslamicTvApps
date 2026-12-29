@@ -1,10 +1,12 @@
 import { calculateQiblaBearing } from '../../utils/prayerTimes';
 import { SunDay, SunMarkName, SunPosition, sunPosition, sunVector, Vec3 } from '../../utils/sunPath';
+import { SunPathGl } from './sunPathGl';
 
 /**
  * The 3D sun path: a mosque on a compass, the sun's circle through its sky, and the prayers
- * marked on it. Drawn on a plain 2D canvas with its own projection: a 3D library would
- * double the app's single file, and the cheaper TVs have little GPU to run one.
+ * marked on it. sunPathGl.ts paints the picture, and this canvas on top of it holds the
+ * names and times. On a TV without WebGL 2, or too slow for it, a plainer picture is drawn
+ * here instead, with the same projection.
  *
  * World axes: x = east, y = north, z = up; the sky is a sphere of radius 1.
  */
@@ -12,12 +14,23 @@ import { SunDay, SunMarkName, SunPosition, sunPosition, sunVector, Vec3 } from '
 const RAD = Math.PI / 180;
 const DAY = 86_400_000;
 const FRAME_MS = 1000 / 30;
+/** A view that is replaced at once (the Iqamah countdown by the Azan popup, at the Adhan) is never set up */
+const START_MS = 150;
+/** Between two pictures at rest: only the sun moves, too slowly to see */
+const REST_MS = 1000;
 /** Time the day takes to play through */
 const PLAY_MS = 26_000;
-const CAMERA_DISTANCE = 5;
+const CAMERA_DISTANCE = 4;
 const CAMERA_TILT = 21;
 /** Largest canvas drawn, in pixels: a 4K TV draws it smaller and scales it up */
 const MAX_PIXELS = 1_700_000;
+/** Sizes of the WebGL picture, from full down; past the last one the plain drawing takes over */
+const QUALITY = [1, 0.75, 0.55];
+/** When most frames in SAMPLE_MS take longer than this, the next size down is used */
+const SLOW_MS = 50;
+const SAMPLE_MS = 1500;
+/** What this device can keep up with, remembered until the app is reloaded */
+let quality = 0;
 
 type RGB = [number, number, number];
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -238,6 +251,7 @@ interface Point2 {
 export class SunPathScene {
   private ctx: CanvasRenderingContext2D;
   private frame = 0;
+  private starting: ReturnType<typeof setTimeout> | undefined;
   private lastDraw = 0;
   private width = 0;
   private height = 0;
@@ -260,40 +274,80 @@ export class SunPathScene {
   /** Where each label stands beside its point: side (-1 left, 1 right) as wanted and as shown, and height */
   private labels = new Map<SunMarkName, { side: number; shownSide: number; shift: number }>();
   private mosque: Mosque3D;
+  private qibla: number;
   private font: string;
+  private gl: SunPathGl | null = null;
+  private pace = { frames: 0, slow: 0, ms: 0 };
 
   constructor(
     private canvas: HTMLCanvasElement,
     private day: SunDay,
     private place: { lat: number; lng: number },
     private text: SunSceneText,
-    private options: { still: boolean; onReading: (r: SunReading) => void; onPlayed: () => void }
+    private options: { still: boolean; resting: boolean; glideIn: boolean; onReading: (r: SunReading) => void; onPlayed: () => void }
   ) {
     this.ctx = canvas.getContext('2d')!;
     this.font = getComputedStyle(canvas).fontFamily;
-    this.mosque = buildMosque(calculateQiblaBearing(place.lat, place.lng));
+    this.qibla = calculateQiblaBearing(place.lat, place.lng);
+    this.mosque = buildMosque(this.qibla);
     // Seen from the side opposite the midday sun, so its arc stands behind the mosque
     const noon = day.path.reduce((a, b) => (b.altitude > a.altitude ? b : a));
     const facingNorth = noon.azimuth < 90 || noon.azimuth > 270;
     this.yaw = this.yawTarget = (facingNorth ? 180 : 0) + 24;
     this.shown = this.now();
-    if (!options.still) this.glide(this.shown, 2800, this.shown - 7 * 3_600_000);
+    if (options.glideIn && !options.still && !options.resting) this.glide(this.shown, 2800, this.shown - 7 * 3_600_000);
   }
 
   start(): void {
     const loop = (t: number) => {
       this.frame = requestAnimationFrame(loop);
       const elapsed = t - this.lastDraw;
-      if (elapsed < FRAME_MS - 4) return;
+      const resting = this.options.resting && !this.move;
+      if (elapsed < (resting ? REST_MS : FRAME_MS - 4)) return;
       this.lastDraw = t;
+      if (!resting) this.keepPace(elapsed);
       this.step(t, Math.min(elapsed, 100));
       this.draw();
     };
-    this.frame = requestAnimationFrame(loop);
+    this.starting = setTimeout(() => {
+      this.createGl();
+      this.frame = requestAnimationFrame(loop);
+    }, START_MS);
+  }
+
+  private createGl(): void {
+    if (quality < QUALITY.length) this.gl = SunPathGl.create();
+    if (!this.gl) return;
+    Object.assign(this.gl.canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
+    this.canvas.before(this.gl.canvas);
+  }
+
+  /** At rest the view doesn't sway and is drawn once a second */
+  rest(resting: boolean): void {
+    this.options.resting = resting;
   }
 
   stop(): void {
+    clearTimeout(this.starting);
     cancelAnimationFrame(this.frame);
+    this.dropGl();
+  }
+
+  private dropGl(): void {
+    this.gl?.dispose();
+    this.gl = null;
+  }
+
+  /** Draws smaller on a device that can't keep up, and without WebGL if that is not enough */
+  private keepPace(elapsed: number): void {
+    // A very long gap is a hidden page or the start, not a slow device
+    if (!this.gl || elapsed > 2500) return;
+    this.pace.frames++;
+    if (elapsed > SLOW_MS) this.pace.slow++;
+    this.pace.ms += elapsed;
+    if (this.pace.ms < SAMPLE_MS || this.pace.frames < 3) return;
+    if (this.pace.slow > this.pace.frames * 0.7 && ++quality >= QUALITY.length) this.dropGl();
+    this.pace = { frames: 0, slow: 0, ms: 0 };
   }
 
   update(day: SunDay, text: SunSceneText): void {
@@ -358,7 +412,7 @@ export class SunPathScene {
     }
 
     if (!this.dragging) {
-      if (!this.options.still) this.swayTime += elapsed;
+      if (!this.options.still && !this.options.resting) this.swayTime += elapsed;
       this.yaw += (this.yawTarget - this.yaw) * (1 - Math.exp(-elapsed / 260));
     }
   }
@@ -441,6 +495,14 @@ export class SunPathScene {
     const sun = sunPosition(epoch, this.place.lat, this.place.lng);
     this.options.onReading({ epoch, ...sun });
     const light = sunVector(sun);
+
+    if (this.gl?.lost) this.dropGl();
+    if (this.gl) {
+      this.paint(this.gl, sun);
+      this.ctx.clearRect(0, 0, this.width, this.height);
+      this.drawLabels();
+      return;
+    }
     /** 0 at night, 1 by day */
     const daylight = clamp((sun.altitude + 7) / 17);
 
@@ -453,6 +515,16 @@ export class SunPathScene {
     this.drawPath(false);
     if (sun.altitude > 0 && this.inFront(light)) this.drawSun(light, sun);
     this.drawLabels();
+  }
+
+  private paint(gl: SunPathGl, sun: SunPosition): void {
+    const { width, height, fit, right, up, forward, yaw, day } = this;
+    const part = (name: SunMarkName) => (day.marks.find((m) => m.name === name)!.epoch - day.start) / DAY;
+    gl.setDay(day);
+    gl.draw(
+      { width, height, ratio: (this.canvas.width / width) * QUALITY[quality], fit, right, up, forward, distance: CAMERA_DISTANCE, yaw },
+      { ...sun, qibla: this.qibla, at: mod(this.shown, DAY) / DAY, fajr: part('Fajr'), isha: part('Isha'), time: this.swayTime / 1000, px: (size) => this.px(size) }
+    );
   }
 
   private inFront(p: Vec3): boolean {
@@ -515,7 +587,7 @@ export class SunPathScene {
     }
 
     // The courtyard: the eight-pointed star of the app's pattern, turned to the Qibla
-    const qibla = calculateQiblaBearing(this.place.lat, this.place.lng);
+    const { qibla } = this;
     const star = Array.from({ length: 16 }, (_, i): Vec3 => {
       const r = i % 2 ? 0.46 * 0.765 : 0.46;
       const a = (qibla + 22.5 * i + 45) * RAD;
@@ -780,7 +852,7 @@ export class SunPathScene {
     }
 
     // "Qibla" above its arrow, or below it when a prayer's label is there
-    const q = calculateQiblaBearing(this.place.lat, this.place.lng) * RAD;
+    const q = this.qibla * RAD;
     const arrow = this.project([Math.sin(q) * 0.7, Math.cos(q) * 0.7, 0]);
     const lift = small ? 9 : 18;
     const taken = labels.some((l) => {

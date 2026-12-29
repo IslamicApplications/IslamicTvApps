@@ -49,6 +49,18 @@ export function sunVector({ altitude, azimuth }: SunPosition): Vec3 {
   return [flat * Math.sin(azimuth * RAD), flat * Math.cos(azimuth * RAD), Math.sin(altitude * RAD)];
 }
 
+/**
+ * How to say where the sun is. It is seen on the horizon at sunrise while still nearly a degree
+ * below it, as the air bends its light; in the evening, at that same height, it has just set.
+ */
+export function sunHeight({ altitude, azimuth }: SunPosition): 'above' | 'on' | 'justBelow' | 'below' {
+  const degrees = Math.round(altitude);
+  const rising = azimuth < 180;
+  if (degrees > 0) return 'above';
+  if (degrees < -1) return 'below';
+  return degrees === -1 && !rising ? 'justBelow' : 'on';
+}
+
 /** Length of a shadow as a multiple of the object's height, or null with the sun on or below the horizon. */
 export function shadowRatio(altitude: number): number | null {
   return altitude > 0.5 ? 1 / Math.tan(altitude * RAD) : null;

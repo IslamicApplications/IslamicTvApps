@@ -25,13 +25,16 @@ const AZAN_POPUP_MAX_MS = 8 * 60_000;
  * The app-wide auto-Azan watcher. Render exactly one per app: it plays the Azan
  * when a prayer time arrives at the selected mosque and shows the live Azan modal.
  */
-export const AutoAzanHost: React.FC<{ tv?: boolean }> = ({ tv = false }) => {
+export const AutoAzanHost: React.FC<{ tv?: boolean; onOpenChange?: (open: boolean) => void }> = ({ tv = false, onOpenChange }) => {
   const { mosque: selectedMosque, prayerData, now } = useMosquePrayerClock();
   const [activePrayer, setActivePrayer] = useState<{ name: string; time: string; muezzin: MuezzinId } | null>(null);
   // The browser refused to start the Azan because the page hasn't been tapped since it loaded
   const [soundBlocked, setSoundBlocked] = useState(false);
   // The Azan has played to the end: the popup moves on to the Du'a
   const [azanEnded, setAzanEnded] = useState(false);
+
+  const open = activePrayer !== null;
+  useEffect(() => onOpenChange?.(open), [open]);
 
   const closePopup = () => {
     setActivePrayer(null);
@@ -92,10 +95,11 @@ export const AutoAzanHost: React.FC<{ tv?: boolean }> = ({ tv = false }) => {
 
   return (
     <AzanLiveModal
-      isOpen={activePrayer !== null}
+      isOpen={open}
       prayerName={activePrayer?.name ?? ''}
       prayerTime={activePrayer?.time ?? ''}
       mosque={selectedMosque}
+      prayerData={prayerData}
       soundBlocked={soundBlocked}
       azanEnded={azanEnded}
       tv={tv}

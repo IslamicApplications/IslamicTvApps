@@ -14,15 +14,13 @@ import { RemoteHelpDialog } from './tv/RemoteHelpDialog';
 import { QiblaCompassDialog } from './tv/QiblaCompassDialog';
 import { SunPathDialog } from './tv/SunPathDialog';
 import { SunPathSlide } from './tv/SunPathView';
-import { AnnouncementsDialog } from './tv/AnnouncementsDialog';
-import { AnnouncementStrip } from './tv/AnnouncementStrip';
+import { MoreMenu } from './tv/MoreMenu';
 import { AdhkarDialog } from './tv/AdhkarDialog';
 import { TopicDialog } from './tv/TopicDialog';
 import { LanguageDialog } from './tv/LanguageDialog';
 import { PhoneDisplayView, PrayerCardItem } from './tv/PhoneDisplayView';
 import { getHadithLanguage, useDisplayedHadith, useHadithLanguage, useUiLanguage, setUiLanguage } from '../hooks/useHadithLanguage';
 import { useMosquePrayerClock } from '../hooks/useMosquePrayerClock';
-import { useAnnouncements } from '../hooks/useAnnouncements';
 import { useSyncNote } from '../hooks/useSyncNote';
 import { useI18n } from '../i18n';
 import { getHijriDate } from '../utils/hijri';
@@ -72,8 +70,6 @@ import { handleBack, isBackKey } from '../hooks/useBackHandler';
 import { THEMES, nextTheme, useAppTheme } from '../theme';
 import { AppLogo } from './AppLogo';
 import {
-  Maximize,
-  Minimize,
   Volume2,
   VolumeX,
   Calendar,
@@ -86,26 +82,24 @@ import {
   Sun,
   BookOpen,
   MapPin,
-  Music,
-  Pause,
-  Timer,
-  SunDim,
   Languages,
-  Palette,
-  CircleHelp,
   Bookmark,
   Share2,
   Check,
   Clock,
   Orbit,
-  Megaphone,
+  Ellipsis,
   CloudAlert
 } from 'lucide-react';
+
+type DialogKind = 'mosque' | 'azan' | 'topic' | 'language' | 'quran' | 'timetable' | 'help' | 'qibla' | 'adhkar' | 'sunpath' | 'more';
 
 interface SmartTvDisplayViewProps {
   onClose?: () => void;
   /** On a phone: renders the native responsive phone layout instead of the 1920×1080 TV canvas. */
   phoneMenuZoom?: number;
+  /** The Azan popup is on top, with its own sun path: only one is drawn at a time */
+  azanOpen?: boolean;
 }
 
 // Offline fallback when the sunnah.com library can't be downloaded
@@ -146,7 +140,7 @@ async function pickRandomHadith(topic: string | null, currentId?: string): Promi
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose, phoneMenuZoom }) => {
+export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose, phoneMenuZoom, azanOpen = false }) => {
   const phone = phoneMenuZoom !== undefined;
   const i18n = useI18n();
   const { t } = i18n;
@@ -189,7 +183,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
   const appTheme = useAppTheme(prayerData);
   const themeLabel = t(THEMES.find((x) => x.id === appTheme.theme)!.label);
   const [driftOffset, setDriftOffset] = useState({ x: 0, y: 0 });
-  const [openDialog, setOpenDialog] = useState<'mosque' | 'azan' | 'topic' | 'language' | 'quran' | 'timetable' | 'help' | 'qibla' | 'adhkar' | 'sunpath' | 'announcements' | null>(null);
+  const [openDialog, setOpenDialog] = useState<DialogKind | null>(null);
   const [dismissedAdhkar, setDismissedAdhkar] = useState<string | null>(null);
   const [wallMode, setWallMode] = useState<boolean>(getWallMode);
   const [savedHadiths, setSavedHadiths] = useState<Hadith[]>(getSavedHadiths);
@@ -233,9 +227,6 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
     [prayerData.localDateKey, currentHijriStr]
   );
 
-  const announcements = useAnnouncements(prayerData.localDateKey);
-  // With an announcement up, the rest of the TV screen closes ranks to make room for it
-  const compact = announcements.length > 0;
   const syncNote = useSyncNote(prayerData.localDateKey);
   const timesNote =
     !syncNote || prayerData.timesSource === 'calculated'
@@ -447,9 +438,9 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
 
   // Next Hadith after the chosen time (longer Hadiths get +50% reading time);
   // restarts whenever the Hadith changes, so one picked with Ch +/− stays up for the full time.
-  // After every few of them the sun path plays through the day first (SunPathSlide).
+  // After every few of them the sun path shows where the sun is now first (SunPathSlide).
   const hadithsShownRef = useRef(0);
-  const sunSlideFits = !wallMode && !quran.active && !openDialog && !prayerPhaseKey && !adhkarPhase && !phone;
+  const sunSlideFits = !wallMode && !quran.active && !openDialog && !prayerPhaseKey && !adhkarPhase && !azanOpen && !phone;
   const sunSlideAllowedRef = useRef(false);
   sunSlideAllowedRef.current = sunSlideOn && sunSlideFits;
   useEffect(() => {
@@ -515,8 +506,6 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
         openDialogOf('qibla');
       } else if (e.key === 'p' || e.key === 'P') {
         openDialogOf('sunpath');
-      } else if ((e.key === 'n' || e.key === 'N') && !phone) {
-        openDialogOf('announcements');
       } else if (e.key === '?' || e.key === 'h' || e.key === 'H') {
         openDialogOf('help');
       } else if (isBackKey(e)) {
@@ -587,8 +576,9 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
     if (window.history.state?.tvDialog) window.history.go(wasActive ? -2 : -1);
   };
 
-  const openDialogOf = (kind: 'mosque' | 'azan' | 'topic' | 'language' | 'quran' | 'timetable' | 'help' | 'qibla' | 'adhkar' | 'sunpath' | 'announcements') => {
-    window.history.pushState({ tvDialog: true }, '');
+  const openDialogOf = (kind: DialogKind) => {
+    // Opened over another menu (a shortcut key), it takes that menu's place: one Back closes it
+    if (!window.history.state?.tvDialog) window.history.pushState({ tvDialog: true }, '');
     setOpenDialog(kind);
   };
 
@@ -605,10 +595,23 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
     }
   };
 
-  // The sun path may be left up to watch: it makes way for the Iqamah countdown by itself
+  // Closing "More", or a menu opened from it, leaves the remote on its button, not back at the
+  // top of the screen (but never takes it from the Azan popup)
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const cameFromMoreRef = useRef(false);
   useEffect(() => {
-    if (prayerPhaseKey && openDialog === 'sunpath') closeDialog();
-  }, [prayerPhaseKey]);
+    if (openDialog === 'more') cameFromMoreRef.current = true;
+    if (openDialog) return;
+    if (cameFromMoreRef.current && !wallMode && !document.querySelector('[role="dialog"]')) moreButtonRef.current?.focus();
+    cameFromMoreRef.current = false;
+  }, [openDialog]);
+
+  // The sun path may be left up to watch: it makes way for the Azan and the Iqamah countdown by itself
+  // (once: the two begin together, and closing twice would step back out of the app)
+  const sunPathGivesWay = prayerPhaseKey !== null || azanOpen;
+  useEffect(() => {
+    if (sunPathGivesWay && openDialog === 'sunpath') closeDialog();
+  }, [sunPathGivesWay]);
 
   const handleSelectMosque = (m: Mosque) => {
     saveSelectedMosque(m.id);
@@ -657,8 +660,8 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
     document.fonts?.ready.then(fit).catch(() => {});
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-    // The panel is new after Wall-Clock Mode, and shorter with an announcement up
-  }, [shownHadith?.text, shownHadith?.narrator, showExcerpt, wallMode, compact]);
+    // The panel is new after Wall-Clock Mode
+  }, [shownHadith?.text, shownHadith?.narrator, showExcerpt, wallMode]);
 
   const prayerCards: PrayerCardItem[] = [
     { name: 'Fajr', arabic: 'الفجر', time: prayerData.fajr, iqama: prayerData.iqama.Fajr },
@@ -741,6 +744,25 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
         />
       )}
 
+      {openDialog === 'more' && (
+        <MoreMenu
+          i18n={i18n}
+          theme={themeLabel}
+          slideSpeed={slideLabel}
+          brightness={brightness === 'auto' ? `${t('Auto')} · ${effectiveBrightness}%` : `${brightness}%`}
+          wallMode={wallMode}
+          fullscreen={isFullscreen}
+          // In this menu's place, so Back leads from there to the screen
+          onOpen={setOpenDialog}
+          onCycleTheme={cycleTheme}
+          onCycleSlideSpeed={cycleSlideSpeed}
+          onCycleBrightness={cycleBrightness}
+          onToggleWallMode={toggleWallMode}
+          onToggleFullscreen={toggleFullscreen}
+          onClose={closeDialog}
+        />
+      )}
+
       {openDialog === 'help' && (
         <RemoteHelpDialog i18n={i18n} phone={phone} onClose={closeDialog} />
       )}
@@ -768,16 +790,6 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
         />
       )}
 
-      {openDialog === 'announcements' && (
-        <AnnouncementsDialog
-          i18n={i18n}
-          announcements={announcements}
-          today={prayerData.localDateKey}
-          isFriday={prayerData.isFriday}
-          onClose={closeDialog}
-        />
-      )}
-
       {openDialog === 'adhkar' && (
         <AdhkarDialog
           i18n={i18n}
@@ -799,7 +811,15 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
       )}
 
       {prayerPhase && prayerPhase.key !== dismissedPhase && !openDialog && (
-        <PrayerPhaseOverlay phase={prayerPhase} i18n={i18n} onDismiss={() => setDismissedPhase(prayerPhase.key)} phone={phone} />
+        <PrayerPhaseOverlay
+          phase={prayerPhase}
+          i18n={i18n}
+          mosque={selectedMosque}
+          prayerData={prayerData}
+          covered={azanOpen}
+          onDismiss={() => setDismissedPhase(prayerPhase.key)}
+          phone={phone}
+        />
       )}
 
       {adhkarPhase && adhkarPhase.key !== dismissedAdhkar && !openDialog && !quran.active && (
@@ -861,6 +881,8 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
     );
   }
 
+  const footerPill = 'tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl text-[18px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer';
+  const footerQuiet = 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white';
   const footerHintProps = (label: string) => ({
     onFocus: () => setFocusedFooterLabel(label),
     onBlur: () => setFocusedFooterLabel((curr) => (curr === label ? null : curr)),
@@ -935,20 +957,19 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
         </div>
       </header>
 
-      <AnnouncementStrip i18n={i18n} announcements={announcements} isFriday={prayerData.isFriday} now={clockDate} />
 
       {/* 2. BODY: Masjid Wall-Clock Mode OR Hadith (7/12) + Prayer timetable (5/12) */}
       {wallMode && !quran.active ? (
-        <main className={`relative z-20 flex-1 min-h-0 flex flex-col ${compact ? 'gap-4 my-4' : 'gap-6 my-6'}`}>
+        <main className="relative z-20 flex-1 min-h-0 flex flex-col gap-6 my-6">
           {/* Full-width Next Prayer Hero for across-the-room legibility */}
-          <div className={`tv-surface-card shrink-0 px-12 ${compact ? 'py-4' : 'py-8'} rounded-[24px] bg-[var(--tv-hero-mid)] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] relative overflow-hidden flex items-center justify-between gap-10`}>
+          <div className="tv-surface-card shrink-0 px-12 py-8 rounded-[24px] bg-[var(--tv-hero-mid)] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] relative overflow-hidden flex items-center justify-between gap-10">
             <IslamicPattern opacity={8} />
             <div className="relative z-10 min-w-0">
               <div className="text-[24px] text-amber-300 font-medium">{t('Next prayer')}</div>
-              <h3 className={`font-serif leading-[1.08] font-medium text-white ${compact ? 'text-[64px]' : 'text-[88px] mt-1'}`}>
+              <h3 className="font-serif leading-[1.08] font-medium text-white text-[88px] mt-1">
                 {i18n.prayer(prayerData.isFriday && prayerData.nextPrayer.name === 'Dhuhr' ? "Jumu'ah" : prayerData.nextPrayer.name)}
               </h3>
-              <div className={`text-[28px] text-neutral-300 flex flex-wrap gap-x-6 ${compact ? 'mt-1' : 'mt-2'}`}>
+              <div className="text-[28px] text-neutral-300 flex flex-wrap gap-x-6 mt-2">
                 <span className="whitespace-nowrap">
                   {t('Adhan')} <span className="font-sans tabular-nums text-amber-300 font-medium">{showTime(prayerData.nextPrayer.time)}</span>
                 </span>
@@ -982,7 +1003,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
           </div>
 
           {/* Spacious 3×2 large-print prayer grid */}
-          <div className={`flex-1 min-h-0 grid grid-cols-3 grid-rows-2 ${compact ? 'gap-4' : 'gap-5'}`}>
+          <div className="flex-1 min-h-0 grid grid-cols-3 grid-rows-2 gap-5">
             {prayerCards.map((p) => {
               const isNext = prayerData.nextPrayer.name === p.name;
               const isCurrent = prayerData.currentPrayer === p.name && !isNext;
@@ -990,7 +1011,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                 <div
                   key={p.name}
                   data-prayer-card
-                  className={`tv-surface-card min-h-0 px-8 ${compact ? 'py-3' : 'py-6'} rounded-2xl border transition-colors duration-200 flex flex-col justify-between ${
+                  className={`tv-surface-card min-h-0 px-8 py-6 rounded-2xl border transition-colors duration-200 flex flex-col justify-between ${
                     isNext
                       ? 'bg-[var(--tv-next-mid)] border-accent/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                       : isCurrent
@@ -1020,7 +1041,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                       </span>
                     )}
                   </div>
-                  <div className={`font-sans tabular-nums ${compact ? 'text-[50px]' : 'text-[60px]'} leading-none font-medium whitespace-nowrap ${isNext ? 'text-amber-300' : 'text-white'}`}>
+                  <div className={`font-sans tabular-nums text-[60px] leading-none font-medium whitespace-nowrap ${isNext ? 'text-amber-300' : 'text-white'}`}>
                     {showTime(p.time)}
                   </div>
                   <div className="text-[24px] text-neutral-400 flex items-center justify-between gap-2 whitespace-nowrap">
@@ -1093,7 +1114,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
           </div>
         </main>
       ) : (
-      <main className={`relative z-20 flex-1 min-h-0 grid grid-cols-12 gap-8 ${compact ? 'my-4' : 'my-6'}`}>
+      <main className="relative z-20 flex-1 min-h-0 grid grid-cols-12 gap-8 my-6">
         {/* Featured Hadith (Moment 1: quiet space around sacred text) */}
         <div className="tv-surface-card col-span-7 min-h-0 flex flex-col rounded-[24px] bg-[var(--tv-panel)] border border-white/10 px-12 py-10 relative overflow-hidden">
           <IslamicPattern opacity={10} />
@@ -1265,14 +1286,14 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
         </div>
 
         {/* Next prayer & timetable (Moment 2: Next Prayer hero + quiet grid) */}
-        <div className={`col-span-5 min-h-0 flex flex-col ${compact ? 'gap-3' : 'gap-4'}`}>
-          <div className={`tv-surface-card shrink-0 px-8 ${compact ? 'py-3.5' : 'py-6'} rounded-[24px] bg-[var(--tv-hero-mid)] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] relative overflow-hidden flex items-center justify-between gap-6`}>
+        <div className="col-span-5 min-h-0 flex flex-col gap-4">
+          <div className="tv-surface-card shrink-0 px-8 py-6 rounded-[24px] bg-[var(--tv-hero-mid)] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] relative overflow-hidden flex items-center justify-between gap-6">
             <IslamicPattern opacity={8} />
             <div className="relative z-10 min-w-0">
               <div className="text-[20px] text-amber-300 font-medium">
                 {t('Next prayer')}
               </div>
-              <h3 className={`font-serif font-medium text-white ${compact ? 'text-[52px] leading-[1.1]' : 'text-[64px] leading-[1.15] mt-1'}`}>
+              <h3 className="font-serif font-medium text-white text-[64px] leading-[1.15] mt-1">
                 {i18n.prayer(prayerData.isFriday && prayerData.nextPrayer.name === 'Dhuhr' ? "Jumu'ah" : prayerData.nextPrayer.name)}
               </h3>
               <div className="text-[22px] text-neutral-300 flex flex-wrap gap-x-4 mt-1">
@@ -1311,7 +1332,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
             </div>
           </div>
 
-          <div className={`flex-1 min-h-0 grid grid-cols-2 grid-rows-3 ${compact ? 'gap-3' : 'gap-4'}`}>
+          <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-3 gap-4">
             {prayerCards.map((p) => {
               const isNext = prayerData.nextPrayer.name === p.name;
               const isCurrent = prayerData.currentPrayer === p.name && !isNext;
@@ -1320,7 +1341,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                 <div
                   key={p.name}
                   data-prayer-card
-                  className={`tv-surface-card min-h-0 px-6 ${compact ? 'py-1.5' : 'py-4'} rounded-2xl border transition-colors duration-200 flex flex-col justify-center ${
+                  className={`tv-surface-card min-h-0 px-6 py-4 rounded-2xl border transition-colors duration-200 flex flex-col justify-center ${
                     isNext
                       ? 'bg-[var(--tv-next-mid)] border-accent/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                       : isCurrent
@@ -1350,7 +1371,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
                       </span>
                     )}
                   </div>
-                  <div className={`font-sans tabular-nums ${compact ? 'text-[36px] leading-[1.15]' : 'text-[38px] leading-tight mt-1'} font-medium whitespace-nowrap ${isNext ? 'text-amber-300' : 'text-white'}`}>
+                  <div className={`font-sans tabular-nums text-[38px] leading-tight mt-1 font-medium whitespace-nowrap ${isNext ? 'text-amber-300' : 'text-white'}`}>
                     {showTime(p.time)}
                   </div>
                   <div className="text-[18px] text-neutral-400 flex items-center gap-2 whitespace-nowrap mt-0.5">
@@ -1445,7 +1466,7 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
           <button
             onClick={() => openDialogOf('language')}
             {...footerHintProps(t('Language [L]'))}
-            className="tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white text-[18px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer"
+            className={`${footerPill} ${footerQuiet}`}
             title={t('Language [L]')}
           >
             <Languages className="w-5 h-5 text-neutral-400" />
@@ -1455,43 +1476,9 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
           </button>
 
           <button
-            onClick={cycleSlideSpeed}
-            {...footerHintProps(t('Hadith slide speed: {value}. Press to change.', { value: slideLabel }))}
-            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap ${
-              slideSeconds
-                ? 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
-                : 'bg-white/20 text-white border border-white/25'
-            }`}
-            title={t('Hadith slide speed: how long each Hadith stays on screen [S]')}
-            aria-label={t('Hadith slide speed: {value}. Press to change.', { value: slideLabel })}
-          >
-            {slideSeconds ? <Timer className="w-5 h-5 text-neutral-400" /> : <Pause className="w-5 h-5" />}
-            <span>{slideLabel}</span>
-          </button>
-
-          <button
-            onClick={cycleBrightness}
-            {...footerHintProps(t('Screen brightness [B]'))}
-            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap ${
-              brightness === 100 || (brightness === 'auto' && effectiveBrightness === 100)
-                ? 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
-                : 'bg-white/20 text-white border border-white/25'
-            }`}
-            title={t('Screen brightness [B]')}
-            aria-label={t('Screen brightness: {value}%. Press to change.', { value: effectiveBrightness })}
-          >
-            {effectiveBrightness === 100 ? <Sun className="w-5 h-5 text-neutral-400" /> : <SunDim className="w-5 h-5" />}
-            <span>{brightness === 'auto' ? `${t('Auto')} ${effectiveBrightness}%` : `${brightness}%`}</span>
-          </button>
-
-          <button
             onClick={() => openDialogOf('quran')}
             {...footerHintProps(t('Quran recitation [Q]'))}
-            className={`tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap ${
-              quran.active
-                ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-500/35'
-                : 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
-            }`}
+            className={`${footerPill} ${quran.active ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-500/35' : footerQuiet}`}
             title={t('Quran recitation [Q]')}
           >
             <BookOpen className="w-5 h-5 text-neutral-400" />
@@ -1501,120 +1488,50 @@ export const SmartTvDisplayView: React.FC<SmartTvDisplayViewProps> = ({ onClose,
           <button
             onClick={() => openDialogOf('adhkar')}
             {...footerHintProps(t('Morning & evening Adhkar [A]'))}
-            className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
+            className={`${footerPill} ${footerQuiet}`}
             title={t('Morning & evening Adhkar [A]')}
-            aria-label={t('Morning & evening Adhkar')}
           >
-            <TasbihIcon className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={() => openDialogOf('sunpath')}
-            {...footerHintProps(t('Sun path [P]'))}
-            className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Sun path [P]')}
-            aria-label={t('Sun path')}
-          >
-            <Orbit className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={() => openDialogOf('announcements')}
-            {...footerHintProps(t('Announcements [N]'))}
-            className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Announcements [N]')}
-            aria-label={t('Announcements')}
-          >
-            <Megaphone className="w-5 h-5 rtl:-scale-x-100" />
-          </button>
-
-          <button
-            onClick={toggleWallMode}
-            {...footerHintProps(t(wallMode ? 'Exit wall-clock mode [W]' : 'Wall-clock mode [W]'))}
-            aria-pressed={wallMode}
-            className={`tv-footer-pill p-3 rounded-xl transition-colors duration-150 cursor-pointer ${
-              wallMode
-                ? 'bg-white/20 text-white border border-white/25'
-                : 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
-            }`}
-            title={t('Wall-clock mode [W]')}
-            aria-label={t('Wall-clock mode')}
-          >
-            <Clock className="w-5 h-5" />
+            <TasbihIcon className="w-5 h-5 text-neutral-400" />
+            <span>{t('Adhkar')}</span>
           </button>
 
           <button
             onClick={() => openDialogOf('mosque')}
             {...footerHintProps(t('Choose mosque'))}
-            className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
+            className={`${footerPill} ${footerQuiet}`}
             title={t('Choose mosque')}
-            aria-label={t('Choose mosque')}
           >
-            <MapPin className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={() => openDialogOf('azan')}
-            {...footerHintProps(t('Azan voices'))}
-            className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Azan voices')}
-            aria-label={t('Azan voices')}
-          >
-            <Music className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={cycleTheme}
-            {...footerHintProps(t('Switch theme [T]'))}
-            className="tv-footer-pill flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer text-[18px] font-medium whitespace-nowrap"
-            title={t('Switch theme [T]')}
-          >
-            <Palette className="w-5 h-5 text-neutral-400" />
-            <span>{themeLabel}</span>
+            <MapPin className="w-5 h-5 text-neutral-400" />
+            <span>{t('Mosque')}</span>
           </button>
 
           <button
             onClick={toggleAutoAzan}
             {...footerHintProps(t(azanSettings.autoAzanEnabled ? 'Auto-Azan on [M]' : 'Auto-Azan muted [M]'))}
-            className={`tv-footer-pill p-3 rounded-xl transition-colors duration-150 cursor-pointer ${
-              azanSettings.autoAzanEnabled
-                ? 'bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white'
-                : 'bg-white/5 border border-white/10 text-neutral-500'
-            }`}
+            className={`${footerPill} ${azanSettings.autoAzanEnabled ? footerQuiet : 'bg-white/20 text-white border border-white/25'}`}
             title={t(azanSettings.autoAzanEnabled ? 'Auto-Azan on [M]' : 'Auto-Azan muted [M]')}
-            aria-label={t(azanSettings.autoAzanEnabled ? 'Auto-Azan on [M]' : 'Auto-Azan muted [M]')}
             aria-pressed={azanSettings.autoAzanEnabled}
           >
-            {azanSettings.autoAzanEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+            {azanSettings.autoAzanEnabled ? <Volume2 className="w-5 h-5 text-neutral-400" /> : <VolumeX className="w-5 h-5" />}
+            <span>{t(azanSettings.autoAzanEnabled ? 'Azan on' : 'Azan off')}</span>
           </button>
 
-          {!IN_ANDROID_APP && (
-            <button
-              onClick={toggleFullscreen}
-              {...footerHintProps(t('Toggle fullscreen [F]'))}
-              className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-              title={t('Toggle fullscreen [F]')}
-              aria-label={t('Toggle fullscreen [F]')}
-            >
-              {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
-            </button>
-          )}
-
           <button
-            onClick={() => openDialogOf('help')}
-            {...footerHintProps(t('Remote & keyboard shortcuts [?]'))}
-            className="tv-footer-pill p-3 rounded-xl bg-white/8 hover:bg-white/16 text-neutral-200 hover:text-white transition-colors duration-150 cursor-pointer"
-            title={t('Remote & keyboard shortcuts [?]')}
-            aria-label={t('Remote & keyboard shortcuts')}
+            ref={moreButtonRef}
+            onClick={() => openDialogOf('more')}
+            {...footerHintProps(t('Sun path, Azan voices, theme, brightness…'))}
+            className={`${footerPill} ${footerQuiet}`}
+            aria-haspopup="dialog"
           >
-            <CircleHelp className="w-5 h-5" />
+            <Ellipsis className="w-5 h-5 text-neutral-400" />
+            <span>{t('More')}</span>
           </button>
 
           {onClose && (
             <button
               onClick={onClose}
               {...footerHintProps(t('Exit TV view'))}
-              className="tv-footer-pill px-4 py-2.5 rounded-xl bg-white/8 hover:bg-rose-500/25 text-neutral-200 hover:text-white text-[18px] font-medium transition-colors duration-150 cursor-pointer"
+              className={`${footerPill} bg-white/8 hover:bg-rose-500/25 text-neutral-200 hover:text-white`}
             >
               {t('Exit TV view')}
             </button>

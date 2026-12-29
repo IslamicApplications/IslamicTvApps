@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { SUN_MEANINGS } from '../src/shared/components/tv/SunPathDialog';
+import { SUN_MEANINGS, sunMeaning } from '../src/shared/components/tv/SunPathDialog';
 import { AR } from '../src/shared/i18n.ar';
 import { calculateMosquePrayerTimes, INITIAL_MOSQUES, WORLD_CITIES } from '../src/shared/utils/prayerTimes';
-import { buildSunDay, clockToMinutes, shadowRatio, SUN_MARKS, sunPosition, sunVector } from '../src/shared/utils/sunPath';
+import { buildSunDay, clockToMinutes, shadowRatio, SUN_MARKS, sunHeight, sunPosition, sunVector } from '../src/shared/utils/sunPath';
 
 const amssa = INITIAL_MOSQUES.find((m) => m.id === 'amssa')!;
 const makkah = WORLD_CITIES.find((m) => /makkah|mecca/i.test(m.name))!;
@@ -75,6 +75,28 @@ describe('sun path', () => {
     expect([clockToMinutes('12:05 AM'), clockToMinutes('05:52 AM'), clockToMinutes('12:30 PM'), clockToMinutes('08:49 PM')]).toEqual([5, 352, 750, 1249]);
     const [east, north, up] = sunVector({ altitude: 0, azimuth: 90 });
     expect([east, north, up].map((n) => Math.round(n * 1000) / 1000 + 0)).toEqual([1, 0, 0]);
+  });
+
+  it('says the sun is on the horizon at sunrise, and has set at Maghrib', () => {
+    const [east, west] = [90, 270];
+    expect(sunHeight({ altitude: -0.83, azimuth: east })).toBe('on');
+    expect(sunHeight({ altitude: 0.3, azimuth: west })).toBe('on');
+    expect(sunHeight({ altitude: -0.83, azimuth: west })).toBe('justBelow');
+    expect([sunHeight({ altitude: 38, azimuth: west }), sunHeight({ altitude: -18, azimuth: east })]).toEqual(['above', 'below']);
+    const day = dayFor(amssa, new Date('2026-12-28T14:00:00+11:00'));
+    expect(sunHeight(mark(day, 'Sunrise'))).toBe('on');
+    for (const mosque of [...INITIAL_MOSQUES, makkah]) {
+      const { marks } = dayFor(mosque, new Date('2026-12-28T14:00:00+11:00'));
+      expect(['justBelow', 'below'], mosque.id).toContain(sunHeight(marks.find((m) => m.name === 'Maghrib')!));
+    }
+  });
+
+  it('explains the prayer being called by the mosque\'s own times', () => {
+    const at = (id: string) => dayFor(INITIAL_MOSQUES.find((m) => m.id === id)!, new Date('2026-12-28T14:00:00+11:00'));
+    expect(sunMeaning(at('amssa'), 'Asr')).toBe(SUN_MEANINGS.Asr);
+    // Hobart Mosque publishes the Hanafi Asr
+    expect(sunMeaning(at('hmt'), 'Asr')).toBe(SUN_MEANINGS.AsrHanafi);
+    expect(sunMeaning(at('hmt'), 'Maghrib')).toBe(SUN_MEANINGS.Maghrib);
   });
 
   it('explains every prayer time in Arabic too', () => {

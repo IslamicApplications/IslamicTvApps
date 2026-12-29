@@ -1,7 +1,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { I18n, toArabicDigits } from '../../i18n';
 import { Mosque, PrayerTimesResult, formatLocationLocalTime, stripLeadingHourZero } from '../../utils/prayerTimes';
-import { buildSunDay, shadowRatio, SUN_MARKS, SunDay, SunMarkName } from '../../utils/sunPath';
+import { buildSunDay, shadowRatio, SUN_MARKS, SunDay, sunHeight, SunMarkName } from '../../utils/sunPath';
 import { SunPathScene, SunReading, SunSceneText, SunTarget } from './sunPathScene';
 
 export interface SunTimes {
@@ -45,11 +45,18 @@ interface SunPathViewProps {
   draggable?: boolean;
   /** "Play the day" has reached the end, and the sun is back at the present time */
   onPlayed?: () => void;
+  /** The prayer marked in gold, instead of the next one */
+  marked?: SunMarkName;
+  /** Without any movement, for during the prayer */
+  resting?: boolean;
+  /** Opens with the sun moving along its path to the present time; otherwise it is there from the start */
+  glideIn?: boolean;
   className?: string;
 }
 
 interface Reading {
   time: string;
+  height: ReturnType<typeof sunHeight>;
   /** Whole degrees; negative below the horizon */
   degrees: number;
   shadow: string | null;
@@ -57,7 +64,7 @@ interface Reading {
 
 /** The 3D sun path with the time, the sun's height and the shadow's length written on it. */
 export const SunPathView = forwardRef<SunPathHandle, SunPathViewProps>(
-  ({ i18n, mosque, prayerData, phone = false, draggable = false, onPlayed, className = '' }, ref) => {
+  ({ i18n, mosque, prayerData, phone = false, draggable = false, onPlayed, marked, resting = false, glideIn = true, className = '' }, ref) => {
     const { t } = i18n;
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const sceneRef = useRef<SunPathScene | null>(null);
@@ -66,7 +73,7 @@ export const SunPathView = forwardRef<SunPathHandle, SunPathViewProps>(
     const [reading, setReading] = useState<Reading | null>(null);
 
     const sun = useSunTimes(i18n, mosque, prayerData);
-    const next = prayerData.nextPrayer.name;
+    const next = marked ?? prayerData.nextPrayer.name;
     const text = useMemo<SunSceneText>(() => {
       // The page turns its own digits Arabic; text on the canvas needs it done here
       const digits = (s: string) => (i18n.isArabic ? toArabicDigits(s) : s);
@@ -82,17 +89,22 @@ export const SunPathView = forwardRef<SunPathHandle, SunPathViewProps>(
     }, [i18n.language, sun.day, next, phone]);
 
     useEffect(() => {
+      // Without a canvas to draw on (a TV short of memory) the rest of the screen carries on
+      if (!canvasRef.current?.getContext('2d')) return;
       const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-      const scene = new SunPathScene(canvasRef.current!, sun.day, mosque, text, {
+      const scene = new SunPathScene(canvasRef.current, sun.day, mosque, text, {
         still,
-        onReading: ({ epoch, altitude }: SunReading) => {
+        resting,
+        glideIn,
+        onReading: ({ epoch, altitude, azimuth }: SunReading) => {
           const at = new Date(epoch);
           const time = formatLocationLocalTime(mosque, at) ?? at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
           const degrees = Math.round(altitude);
+          const height = sunHeight({ altitude, azimuth });
           const ratio = shadowRatio(altitude);
           // Very long shadows, with the sun on the horizon, mean nothing to the eye
           const shadow = ratio !== null && ratio < 20 ? ratio.toFixed(1) : null;
-          setReading((r) => (r && r.time === time && r.degrees === degrees && r.shadow === shadow ? r : { time, degrees, shadow }));
+          setReading((r) => (r && r.time === time && r.degrees === degrees && r.height === height && r.shadow === shadow ? r : { time, height, degrees, shadow }));
         },
         onPlayed: () => onPlayedRef.current?.()
       });
@@ -102,6 +114,7 @@ export const SunPathView = forwardRef<SunPathHandle, SunPathViewProps>(
     }, [mosque.id]);
 
     useEffect(() => sceneRef.current?.update(sun.day, text), [sun.day, text]);
+    useEffect(() => sceneRef.current?.rest(resting), [resting]);
 
     useImperativeHandle(ref, () => ({
       setTarget: (target) => sceneRef.current?.setTarget(target),
@@ -138,17 +151,26 @@ export const SunPathView = forwardRef<SunPathHandle, SunPathViewProps>(
           })}
         />
         {reading && (
-          <div className={`absolute pointer-events-none text-[#fff] ${phone ? 'top-3 start-3.5' : 'top-7 start-8'}`}>
+          <div className={`absolute pointer-events-none text-start text-[#fff] ${phone ? 'top-3 start-3.5' : 'top-7 start-8'}`}>
             <div data-sun-time className={`font-sans tabular-nums font-medium leading-none ${phone ? 'text-xl' : 'text-[46px]'}`}>
               {i18n.time(reading.time)}
             </div>
-            <div className={`text-[#e8ecf4] ${phone ? 'text-[11px] mt-1' : 'text-[20px] mt-3'}`}>
-              {reading.degrees >= 0
-                ? t('Sun {deg}° above the horizon', { deg: reading.degrees })
-                : t('Sun {deg}° below the horizon', { deg: -reading.degrees })}
-            </div>
-            {reading.shadow && (
-              <div className={`text-[#e8ecf4] ${phone ? 'text-[11px]' : 'text-[20px] mt-1'}`}>{t('Shadow {n} × height', { n: reading.shadow })}</div>
+            {/* The picture is too low for these on a phone's Azan and countdown */}
+            {!(phone && marked) && (
+              <>
+                <div className={`text-[#e8ecf4] ${phone ? 'text-[11px] mt-1' : 'text-[20px] mt-3'}`}>
+                  {reading.height === 'on'
+                    ? t('Sun on the horizon')
+                    : reading.height === 'justBelow'
+                      ? t('Sun just below the horizon')
+                      : reading.height === 'above'
+                        ? t('Sun {deg}° above the horizon', { deg: reading.degrees })
+                        : t('Sun {deg}° below the horizon', { deg: -reading.degrees })}
+                </div>
+                {reading.shadow && (
+                  <div className={`text-[#e8ecf4] ${phone ? 'text-[11px]' : 'text-[20px] mt-1'}`}>{t('Shadow {n} × height', { n: reading.shadow })}</div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -157,25 +179,15 @@ export const SunPathView = forwardRef<SunPathHandle, SunPathViewProps>(
   }
 );
 
-/** The opening glide and the day playing through, then a moment at the present time */
-const SLIDE_MS = 33_000;
-const PLAY_AFTER_MS = 3_200;
-/** Standing still (reduced motion), there is less to watch */
-const STILL_SLIDE_MS = 15_000;
+const SLIDE_MS = 15_000;
 
-/** The sun path's turn between two Hadiths: plays the day through once, then calls onDone. */
+/** The sun path's turn between two Hadiths: the sun where it is now, then calls onDone. */
 export const SunPathSlide: React.FC<Pick<SunPathViewProps, 'i18n' | 'mosque' | 'prayerData' | 'className'> & { onDone: () => void }> = ({ onDone, ...view }) => {
-  const viewRef = useRef<SunPathHandle>(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   useEffect(() => {
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const play = still ? undefined : setTimeout(() => viewRef.current?.setTarget('play'), PLAY_AFTER_MS);
-    const done = setTimeout(() => onDoneRef.current(), still ? STILL_SLIDE_MS : SLIDE_MS);
-    return () => {
-      clearTimeout(play);
-      clearTimeout(done);
-    };
+    const done = setTimeout(() => onDoneRef.current(), SLIDE_MS);
+    return () => clearTimeout(done);
   }, []);
-  return <SunPathView ref={viewRef} {...view} />;
+  return <SunPathView glideIn={false} {...view} />;
 };
